@@ -1,7 +1,4 @@
-import type { Acceso, Catalogo, Regla, Requisitos, Situacion } from "./tipos";
-
-/** Por debajo de esto se entiende que aún se está escribiendo la cifra. */
-export const dijoIngreso = (ingreso: number) => ingreso >= 100_000;
+import type { Catalogo, Regla, Requisitos, Situacion } from "./tipos";
 
 /** La regla propia de la tarjeta manda sobre la general del banco. */
 export function reglaDe(requisitos: Requisitos, banco: string, tarjeta: string): Regla | undefined {
@@ -15,13 +12,6 @@ export function minimo(r: Regla | undefined, smmlv: number, situacion: Situacion
   if (r.pesos !== undefined) return situacion === "independiente" ? r.independiente ?? r.pesos : r.pesos;
   if (r.salarios !== undefined) return Math.round((situacion === "independiente" ? r.independiente ?? r.salarios : r.salarios) * smmlv);
   return null;
-}
-
-export function acceso(r: Regla | undefined, smmlv: number, ingreso: number, situacion: Situacion): Acceso {
-  const min = minimo(r, smmlv, situacion);
-  if (r?.situacion && r.situacion !== situacion) return "no";
-  if (min === null) return "sin-dato";
-  return ingreso >= min && ingreso <= (r!.hasta ?? Infinity) ? "si" : "no";
 }
 
 /** Reglas que nombran un banco o una tarjeta que no existe en el catálogo. */

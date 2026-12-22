@@ -1,18 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { escribir, leer, productoDe, vistaInicial, type Vista } from "@/lib/enlace";
-import type { ProductoId, Situacion } from "@/lib/tipos";
-
-const CLAVE = "ingreso";
-export const SITUACIONES: Situacion[] = ["empleado", "independiente", "pensionado"];
-
-/** El ingreso se recuerda solo en esta pestaña: es un dato personal y no debe ir en la dirección. */
-function ingresoGuardado() {
-  try {
-    const d = JSON.parse(sessionStorage.getItem(CLAVE) ?? "null");
-    if (d && Number.isFinite(d.ingreso) && d.ingreso > 0 && SITUACIONES.includes(d.situacion)) return { ingreso: d.ingreso as number, situacion: d.situacion as Situacion };
-  } catch { /* almacenamiento bloqueado: se pregunta de nuevo */ }
-  return {};
-}
+import type { ProductoId } from "@/lib/tipos";
 
 /**
  * La vista completa, reflejada en la dirección para poder volver, recargar y compartir.
@@ -23,7 +11,6 @@ export function useVista(fijo?: ProductoId) {
   const [vistas, setVistas] = useState<Partial<Record<ProductoId, Vista>>>({});
   const [listo, setListo] = useState(false);
   const vista = vistas[id] ?? vistaInicial(id);
-  const { ingreso, situacion } = vista.consulta;
   /** Si la dirección actual ya tiene la comparación abierta, y si esa entrada del historial la creamos aquí. */
   const abierta = useRef(false), propia = useRef(false);
   const pendiente = useRef<(() => void) | null>(null);
@@ -31,8 +18,7 @@ export function useVista(fijo?: ProductoId) {
   // El sitio es estático: la dirección solo se conoce en el navegador.
   useEffect(() => {
     const p = fijo ?? productoDe(location.search), v = leer(p, location.search);
-    const tarjetas = p === "tarjetas" ? v : vistaInicial("tarjetas");
-    setVistas({ [p]: v, tarjetas: { ...tarjetas, consulta: { ...tarjetas.consulta, ...ingresoGuardado() } } });
+    setVistas({ [p]: v });
     abierta.current = v.frente;
     setId(p);
     setListo(true);
@@ -72,11 +58,6 @@ export function useVista(fijo?: ProductoId) {
     document.addEventListener("click", guardar, true);
     return () => { removeEventListener("popstate", volver); document.removeEventListener("click", guardar, true); };
   }, [id, comparables, direccion]);
-
-  useEffect(() => {
-    if (!listo || id !== "tarjetas") return;
-    try { sessionStorage.setItem(CLAVE, JSON.stringify({ ingreso, situacion })); } catch { /* sin almacenamiento */ }
-  }, [listo, id, ingreso, situacion]);
 
   const cambiar = (d: Partial<Vista> | ((v: Vista) => Partial<Vista>)) => setVistas((t) => {
     const v = t[id] ?? vistaInicial(id);

@@ -6,7 +6,6 @@ import { escribir } from "@/lib/enlace";
 import { coincide, pesos } from "@/lib/formato";
 import { CENTRO, LADO, anillos, trazar } from "@/lib/mapa";
 import { clasificar, nombreCompleto, ORDEN, PRODUCTOS, subtitulo, titulo, type Puesto } from "@/lib/productos";
-import { dijoIngreso } from "@/lib/requisitos";
 import type { Datos, ProductoId } from "@/lib/tipos";
 import Aviso from "./Aviso";
 import Frase from "./Frase";
@@ -30,20 +29,18 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
     return { cortes, radios: t.radios, puntos: lista.map((r, i) => ({ r, ...t.puntos[i] })) };
   }, [lista]);
 
-  const conIngreso = id === "tarjetas" && dijoIngreso(consulta.ingreso);
-  const admitidos = conIngreso ? lista.filter((r) => r.acceso === "si") : lista;
   const hallados = texto ? lista.filter((r) => coincide(`${r.nombre} ${r.entidad ?? ""}`, texto)) : [];
-  const vivos = new Set((texto ? hallados : admitidos).map((r) => r.id));
-  const mejor = admitidos[0];
+  const vivos = new Set((texto ? hallados : lista).map((r) => r.id));
+  const mejor = lista[0];
   const elegida = lista.find((r) => r.id === vista.ver);
   const actual = elegida ?? mejor;
-  const podio = new Set(admitidos.slice(0, 3).map((r) => r.id));
+  const podio = new Set(lista.slice(0, 3).map((r) => r.id));
   const foco = puntos.find((p) => p.r.id === senalado);
   const marcado = elegida ? puntos.find((p) => p.r === elegida) : undefined;
   const margen = mejor?.margen ?? 0;
-  const vecinas = mejor ? admitidos.filter((r) => r !== mejor && Math.abs(r.valor - mejor.valor) <= margen) : [];
+  const vecinas = mejor ? lista.filter((r) => r !== mejor && Math.abs(r.valor - mejor.valor) <= margen) : [];
   const cerca = vecinas.length, lejos = cerca ? Math.abs(vecinas[cerca - 1].valor - mejor.valor) : 0;
-  const lugar = actual ? admitidos.indexOf(actual) : -1;
+  const lugar = actual ? lista.indexOf(actual) : -1;
 
   const ver = (r: string) => { cambiar({ ver: r === mejor?.id ? "" : r }); setSenalado(null); setAbierta(false); setTocado(false); };
   const llevar = (r: string) => { ver(r); ficha.current?.focus({ preventScroll: true }); ficha.current?.scrollIntoView({ block: "nearest" }); };
@@ -76,7 +73,6 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
     if (id === "cdt") return `Ganarías ${pesos(d)} menos que con ${otra}.`;
     return `${criterio.gana === "menor" && r.valor < mejor.valor ? "Son" : "Pagarías"} ${pesos(d)} ${r.valor < mejor.valor ? "menos" : "más"}${id === "tarjetas" ? "" : " al mes"} que con ${otra}.`;
   };
-  const permiso = (r: Puesto) => (!conIngreso || r.acceso === "si" ? null : r.acceso === "no" ? "Tu ingreso no alcanza el mínimo que publica el banco." : "Este banco no publica el ingreso que pide. Pregúntale antes de solicitarla.");
 
   const otra = elegida && mejor && elegida !== mejor;
   const destino = `/${id}/${escribir(id, { ...vista, ver: "", q: texto })}`;
@@ -95,37 +91,31 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
         <section className="ficha" ref={ficha} tabIndex={-1} aria-label="Resultado">
           {actual ? (
             <>
-              <p className="lugar">{elegida && elegida !== mejor ? `Puesto ${elegida.puesto} de ${lista.length}` : conIngreso ? `${producto.mejor} para tu ingreso` : producto.mejor}</p>
+              <p className="lugar">{elegida && elegida !== mejor ? `Puesto ${elegida.puesto} de ${lista.length}` : producto.mejor}</p>
               <h2>{titulo(actual)}{subtitulo(actual) ? <span>{subtitulo(actual)}</span> : null}</h2>
               <p className="monto"><span>{producto.cifra}</span>{criterio.formato(actual.valor)}</p>
               <p className="motivo">{actual.motivo} {veredicto(actual)}</p>
               {actual.solo ? <p className="motivo"><b>Solo para {actual.solo}.</b></p> : null}
-              {permiso(actual) ? <p className="motivo"><b>{permiso(actual)}</b></p> : null}
               {actual.nota ? <p className="motivo">{actual.nota}</p> : null}
               <div className="acciones">
-                <Link href={duelo || `/${id}/${escribir(id, { ...vista, ver: "", q: "" })}`} className="boton">{duelo ? "Comparar con la primera" : conIngreso ? (admitidos.length === 1 ? "Ver la que cumplo" : `Ver las ${admitidos.length} que cumplo`) : `Comparar ${producto.unidad}`}</Link>
+                <Link href={duelo || `/${id}/${escribir(id, { ...vista, ver: "", q: "" })}`} className="boton">{duelo ? "Comparar con la primera" : `Comparar ${producto.unidad}`}</Link>
                 {actual.fuenteRequisitos ?? actual.sitio ? <a className="boton hueca" href={actual.fuenteRequisitos ?? actual.sitio}>Ir a {titulo(actual)}</a> : null}
               </div>
               <p className="ayuda">{producto.aviso(consulta)}</p>
-              {actual === mejor && admitidos.length > 1 ? (
+              {actual === mejor && lista.length > 1 ? (
                 <ol className="siguientes" aria-label="Las siguientes">
-                  {admitidos.slice(1, 4).map((r) => <li key={r.id}><button type="button" onClick={() => llevar(r.id)}><span>{nombreCompleto(r)}</span><b>{criterio.formato(r.valor)}</b></button></li>)}
+                  {lista.slice(1, 4).map((r) => <li key={r.id}><button type="button" onClick={() => llevar(r.id)}><span>{nombreCompleto(r)}</span><b>{criterio.formato(r.valor)}</b></button></li>)}
                 </ol>
               ) : null}
               <div className="pasos">
-                <button type="button" aria-disabled={lugar <= 0} onClick={() => { if (lugar > 0) ver(admitidos[lugar - 1].id); }}>Anterior</button>
-                <button type="button" aria-disabled={lugar + 1 >= admitidos.length} onClick={() => { if (lugar + 1 < admitidos.length) ver(admitidos[lugar + 1].id); }}>Siguiente</button>
+                <button type="button" aria-disabled={lugar <= 0} onClick={() => { if (lugar > 0) ver(lista[lugar - 1].id); }}>Anterior</button>
+                <button type="button" aria-disabled={lugar + 1 >= lista.length} onClick={() => { if (lugar + 1 < lista.length) ver(lista[lugar + 1].id); }}>Siguiente</button>
                 {otra ? <button type="button" onClick={() => llevar(mejor.id)}>Volver a la primera</button> : null}
               </div>
             </>
-          ) : (
-            <div className="vacio">
-              <p>Ninguna tarjeta publica un ingreso mínimo tan bajo: la mayoría pide al menos un salario mínimo.</p>
-              <button type="button" className="boton hueca" onClick={() => { cambiar((v) => ({ consulta: { ...v.consulta, ingreso: 0 } })); ficha.current?.focus(); }}>Quitar mi ingreso</button>
-            </div>
-          )}
+          ) : null}
         </section>
-        <Aviso texto={actual ? `${nombreCompleto(actual)}: ${producto.cifra.toLowerCase()}, ${criterio.formato(actual.valor)}.` : "Ninguna tarjeta admite ese ingreso."} />
+        <Aviso texto={actual ? `${nombreCompleto(actual)}: ${producto.cifra.toLowerCase()}, ${criterio.formato(actual.valor)}.` : ""} />
       </div>
 
       <div className="cielo">

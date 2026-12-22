@@ -39,8 +39,6 @@ export type Catalogo = {
   bancos: { id: string; fuente: string; /** Página donde el banco enlaza sus tarifarios. */ indice?: string; vigente?: string; faltan?: string; tarjetas: Tarjeta[] }[];
 };
 export type Situacion = "empleado" | "independiente" | "pensionado";
-/** Si el ingreso alcanza para la tarjeta, según lo que publica el banco. */
-export type Acceso = "si" | "no" | "sin-dato";
 /** Requisitos publicados por el banco. El mínimo va en salarios mínimos o en pesos, como lo publique. */
 export type Regla = {
   banco: string;
@@ -64,7 +62,7 @@ export type Requisitos = { revisado: string; smmlv: { valor: number; anio: numbe
 export type Entidad = EntidadCdt | EntidadLibre | EntidadTarjeta;
 export type Datos<E = Entidad> = { corte: string; desde?: string; fuente: string; usura?: number | null; entidades: E[]; catalogo?: Catalogo; requisitos?: Requisitos; /** Página oficial de cada entidad, por id. */ sitios: Record<string, string> };
 
-export type Consulta = { monto: number; plazo: number; franquicia: Franquicia | "todas"; /** Ingreso mensual; 0 si no se ha dicho. */ ingreso: number; situacion: Situacion };
+export type Consulta = { monto: number; plazo: number; franquicia: Franquicia | "todas" };
 
 export type Resultado = Base & {
   /** Banco emisor, cuando el producto es una tarjeta. */
@@ -86,8 +84,6 @@ export type Resultado = Base & {
   fuenteRequisitos?: string;
   /** A quién se limita, si no es para cualquiera. */
   solo?: string;
-  /** Solo cuando se dijo el ingreso. */
-  acceso?: Acceso;
   nota?: string;
   /** Sin datos suficientes para competir: se muestra fuera del ranking. */
   aparte?: boolean;

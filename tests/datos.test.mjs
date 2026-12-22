@@ -5,7 +5,7 @@ import { strToU8, zipSync } from "fflate";
 import { transformarCdt, transformarLibre, transformarTarjetas, validar } from "../scripts/lib/transformar.mjs";
 import { comparar, enlacesTarifarios, montos, textoDeHtml } from "../scripts/lib/vigilar.mjs";
 import { clave, coincide } from "../lib/formato.ts";
-import { acceso, minimo, reglaDe, reglasHuerfanas } from "../lib/requisitos.ts";
+import { minimo, reglaDe, reglasHuerfanas } from "../lib/requisitos.ts";
 import { anillos, redonda, trazar } from "../lib/mapa.ts";
 import { escribir, leer, productoDe, vistaInicial } from "../lib/enlace.ts";
 import { clasificar, PRODUCTOS } from "../lib/productos.ts";
@@ -149,17 +149,11 @@ test("Requisitos: cada regla apunta a tarjetas que existen y trae su fuente", ()
   }
 });
 
-test("Requisitos: compara el ingreso según la situación y no adivina lo que falta", () => {
-  const caja = { salarios: 1, independiente: 3 }, posible = { pesos: 1000, hasta: 1500, situacion: "pensionado" };
+test("Requisitos: el mínimo depende de la situación y la regla propia manda sobre la general", () => {
+  const caja = { salarios: 1, independiente: 3 };
   assert.equal(minimo(caja, 1000, "independiente"), 3000);
+  assert.equal(minimo(undefined, 1000, "empleado"), null);
   assert.equal(minimo({ pesos: 1000, independiente: 2000 }, 9, "independiente"), 2000);
-  assert.equal(acceso(caja, 1000, 1000, "empleado"), "si");
-  assert.equal(acceso(caja, 1000, 2999, "independiente"), "no");
-  assert.equal(acceso(posible, 1, 1200, "pensionado"), "si");
-  assert.equal(acceso(posible, 1, 1501, "pensionado"), "no");
-  assert.equal(acceso(posible, 1, 1200, "empleado"), "no");
-  assert.equal(acceso(undefined, 1000, 9e9, "empleado"), "sin-dato");
-  assert.equal(acceso({ solo: "asociados" }, 1000, 9e9, "empleado"), "sin-dato");
   const reglas = [{ banco: "a", tarjetas: "todas", salarios: 1 }, { banco: "a", tarjetas: ["Oro"], salarios: 2 }];
   assert.equal(reglaDe({ reglas }, "a", "Oro").salarios, 2);
   assert.equal(reglaDe({ reglas }, "a", "Azul").salarios, 1);
@@ -192,11 +186,10 @@ test("Cada entidad enlaza a un sitio oficial, salvo las que no pudimos confirmar
   for (const u of Object.values(sitios)) assert.match(u, /^https:\/\/[^/]+\//);
 });
 
-test("La dirección conserva la vista, nunca el ingreso, e ignora valores inventados", () => {
+test("La dirección conserva la vista e ignora valores inventados", () => {
   const v = leer("tarjetas", "?monto=2000000&plazo=6&q=visa+oro&orden=cuota&entidad=Nu&franquicia=visa&comparar=a,b,c,d&frente=1&ver=x");
   assert.deepEqual([v.consulta.monto, v.consulta.plazo, v.consulta.franquicia, v.orden, v.entidad, v.comparar.length, v.frente], [2000000, 6, "visa", "cuota", "Nu", 3, true]);
   assert.deepEqual(leer("tarjetas", escribir("tarjetas", v)), v);
-  assert.ok(!escribir("tarjetas", { ...v, consulta: { ...v.consulta, ingreso: 7654321 } }).includes("7654321"));
   assert.deepEqual(leer("cdt", "?monto=-5&plazo=7&orden=zzz&tipo=otro&franquicia=visa"), vistaInicial("cdt"));
   assert.equal(escribir("cdt", vistaInicial("cdt")), "");
   assert.equal(productoDe("?producto=cdt"), "cdt");

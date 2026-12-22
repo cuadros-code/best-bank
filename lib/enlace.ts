@@ -40,7 +40,7 @@ export function leer(id: ProductoId, busqueda: string): Vista {
   };
 }
 
-/** Solo lo que cambió. El ingreso nunca va aquí: es un dato personal. */
+/** Solo lo que cambió. */
 export function escribir(id: ProductoId, v: Vista, extra: Record<string, string> = {}) {
   const i = vistaInicial(id), p = new URLSearchParams(extra);
   if (v.consulta.monto !== i.consulta.monto && v.consulta.monto) p.set("monto", String(v.consulta.monto));

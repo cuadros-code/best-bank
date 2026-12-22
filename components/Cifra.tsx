@@ -5,7 +5,7 @@ import { MONTO_MAX } from "@/lib/enlace";
 import { numero } from "@/lib/formato";
 
 /** Campo de pesos: pone los puntos al escribir y deja el cursor donde estaba. */
-export default function Cifra({ valor, cambiar, vacio, ...resto }: { valor: number; cambiar: (n: number) => void; vacio: string } & Pick<React.ComponentProps<"input">, "onFocus" | "onBlur" | "aria-describedby">) {
+export default function Cifra({ valor, cambiar, vacio }: { valor: number; cambiar: (n: number) => void; vacio: string }) {
   const campo = useRef<HTMLInputElement>(null), derecha = useRef<number | null>(null);
   const texto = valor ? numero(valor) : "";
 
@@ -19,7 +19,7 @@ export default function Cifra({ valor, cambiar, vacio, ...resto }: { valor: numb
 
   return (
     <input
-      {...resto} ref={campo} inputMode="numeric" autoComplete="off" value={texto} placeholder={vacio} size={Math.max(texto.length, vacio.length)}
+      ref={campo} inputMode="numeric" autoComplete="off" value={texto} placeholder={vacio} size={Math.max(texto.length, vacio.length)}
       onChange={(ev) => {
         const { value, selectionStart } = ev.target;
         derecha.current = value.slice(selectionStart ?? value.length).replace(/\D/g, "").length;

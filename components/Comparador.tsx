@@ -5,7 +5,6 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "re
 import { escribir, MAX_COMPARAR } from "@/lib/enlace";
 import { coincide } from "@/lib/formato";
 import { clasificar, FRANQUICIAS, nombreCompleto, numerar, PRODUCTOS, subtitulo, titulo, type Criterio, type Puesto } from "@/lib/productos";
-import { dijoIngreso } from "@/lib/requisitos";
 import type { Datos, Franquicia, ProductoId, Resultado, TipoEntidad } from "@/lib/tipos";
 import Aviso from "./Aviso";
 import Copiar from "./Copiar";
@@ -58,7 +57,7 @@ const Fila = memo(function Fila({ r, criterio, escala, elegida, llena, alternar 
   );
 });
 
-function Grupo({ nombre, texto, lista, ...fila }: { nombre: string; texto?: string; lista: Puesto[] } & Omit<React.ComponentProps<typeof Fila>, "r" | "elegida"> & { elegidas: string[]; unidad: string }) {
+function Grupo({ nombre, lista, ...fila }: { nombre: string; lista: Puesto[] } & Omit<React.ComponentProps<typeof Fila>, "r" | "elegida"> & { elegidas: string[]; unidad: string }) {
   const { elegidas, unidad, ...resto } = fila;
   const [tandas, setTandas] = useState(1);
   const ol = useRef<HTMLOListElement>(null), enfocar = useRef<number | null>(null);
@@ -73,7 +72,6 @@ function Grupo({ nombre, texto, lista, ...fila }: { nombre: string; texto?: stri
   return (
     <section className="grupo">
       <h2>{nombre}</h2>
-      {texto ? <p>{texto}</p> : null}
       <ol className="ranking" ref={ol}>{lista.slice(0, hasta).map((r) => <Fila key={r.id} r={r} elegida={elegidas.includes(r.id)} {...resto} />)}</ol>
       {lista.length > hasta ? <button type="button" className="boton hueca mas" onClick={() => { enfocar.current = hasta; setTandas(tandas + 1); }}>Ver más ({lista.length - hasta} {unidad})</button> : null}
     </section>
@@ -95,16 +93,13 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
   const tope = lista.length ? lista[Math.floor((lista.length - 1) * 0.95)].valor : 0;
   const escala = useMemo(() => (n: number) => (tope === mejor ? 0 : Math.min(Math.round(((n - mejor) / (tope - mejor)) * 1e4) / 100, 100)), [mejor, tope]);
 
-  const conIngreso = id === "tarjetas" && dijoIngreso(consulta.ingreso);
-  const { grupos, visibles, aparteVisibles } = useMemo(() => {
+  const { filas, visibles, aparteVisibles } = useMemo(() => {
     const pasa = (r: Resultado) =>
       (tipo === "todos" || r.tipo === tipo) && (entidad === "todas" || (r.entidad ?? r.nombre) === entidad) && (!texto || coincide(`${r.nombre} ${r.entidad ?? ""}`, texto));
     const visibles = lista.filter(pasa);
     // Al buscar por nombre se conserva el puesto general; al filtrar, se numera lo que queda.
-    const puestos = (l: Puesto[]) => (texto ? l : numerar(l));
-    const de = (a: Resultado["acceso"]) => puestos(visibles.filter((r) => r.acceso === a));
-    return { visibles, aparteVisibles: aparte.filter(pasa), grupos: conIngreso ? { si: de("si"), "sin-dato": de("sin-dato"), no: texto ? de("no") : [] } : { si: puestos(visibles), "sin-dato": [], no: [] } };
-  }, [lista, aparte, tipo, entidad, texto, conIngreso]);
+    return { visibles, aparteVisibles: aparte.filter(pasa), filas: texto ? visibles : numerar(visibles) };
+  }, [lista, aparte, tipo, entidad, texto]);
 
   const comparados = comparar.flatMap((e) => lista.find((r) => r.id === e) ?? []);
   // Estable para que las filas no se repinten al elegir otra.
@@ -125,7 +120,6 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
     buscador.current?.focus();
   };
   const fila = { criterio, escala, elegidas: comparar, llena: comparar.length >= MAX_COMPARAR, alternar, unidad: producto.unidad };
-  const hayFilas = grupos.si.length + grupos["sin-dato"].length + grupos.no.length > 0;
 
   return (
     <>
@@ -171,14 +165,12 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
       </div>
 
       <div className="hoja" id="contenido" tabIndex={-1}>
-        <Franja lista={lista} visibles={conIngreso ? [...grupos.si, ...grupos.no] : visibles} mediana={mediana} tope={tope} criterio={criterio} escala={escala} />
-        <Aviso texto={conIngreso ? `Cumples el mínimo de ${cuantas(grupos.si.length)}. ${grupos["sin-dato"].length} no lo publican.` : `${cuantas(visibles.length)}.`} />
+        <Franja lista={lista} visibles={visibles} mediana={mediana} tope={tope} criterio={criterio} escala={escala} />
+        <Aviso texto={`${cuantas(visibles.length)}.`} />
 
-        <Grupo {...fila} nombre={conIngreso ? `Cumples el mínimo publicado (${grupos.si.length})` : `${criterio.nombre} (${visibles.length})`} texto={conIngreso ? "El banco decide tras estudiar tu perfil." : undefined} lista={grupos.si} />
-        <Grupo {...fila} nombre={`Pregunta al banco (${grupos["sin-dato"].length})`} texto="Estas tarjetas no publican el ingreso que piden." lista={grupos["sin-dato"]} />
-        <Grupo {...fila} nombre={`Tu ingreso no alcanza (${grupos.no.length})`} texto="El banco publica un mínimo más alto que tu ingreso, o la da a otro tipo de cliente." lista={grupos.no} />
+        <Grupo {...fila} nombre={`${criterio.nombre} (${filas.length})`} lista={filas} />
 
-        {!hayFilas ? (
+        {!filas.length ? (
           <div className="vacio">
             <p>{texto ? `Nada en el ranking coincide con “${texto}”.` : "Nada en el ranking coincide con estos filtros."}</p>
             <button type="button" className="boton hueca" onClick={limpiar}>Quitar filtros</button>

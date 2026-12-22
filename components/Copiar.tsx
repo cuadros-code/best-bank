@@ -11,7 +11,7 @@ export default function Copiar() {
   return (
     <p className="copiar">
       <button type="button" className="enlace" onClick={copiar}>Copiar enlace a esta vista</button>{" "}
-      <span role="status">{estado === "bien" ? "Enlace copiado, sin tu ingreso." : estado === "mal" ? "No se pudo copiar. Cópialo de la barra de direcciones." : ""}</span>
+      <span role="status">{estado === "bien" ? "Enlace copiado." : estado === "mal" ? "No se pudo copiar. Cópialo de la barra de direcciones." : ""}</span>
     </p>
   );
 }

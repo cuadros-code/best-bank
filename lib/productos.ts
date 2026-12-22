@@ -1,6 +1,6 @@
 import { cuotaFija, interesCompra, mensual, rendimientoCdt, RETENCION_CDT, SEGURO_DEPOSITOS } from "./finanzas.ts";
 import { clave, fecha, numero, pesos, porcentaje } from "./formato.ts";
-import { acceso, dijoIngreso, minimo, reglaDe } from "./requisitos.ts";
+import { minimo, reglaDe } from "./requisitos.ts";
 import type { Consulta, Datos, Entidad, EntidadCdt, EntidadLibre, EntidadTarjeta, Franquicia, ProductoId, Resultado } from "./tipos";
 
 /**
@@ -42,7 +42,6 @@ export type Producto = {
   calcular: (datos: Datos, c: Consulta) => Resultado[];
 };
 
-const SIN_INGRESO = { ingreso: 0, situacion: "empleado" } as const;
 const MIN_CREDITOS = 30, POCOS_CREDITOS = 100;
 /** Menos días que estos con CDT abiertos en la semana no hacen un promedio confiable. */
 const MIN_DIAS_CDT = 3;
@@ -109,7 +108,7 @@ function calcularLibre(datos: Datos, { monto, plazo }: Consulta): Resultado[] {
   });
 }
 
-function calcularTarjetas(datos: Datos, { monto, plazo, franquicia, ingreso, situacion }: Consulta): Resultado[] {
+function calcularTarjetas(datos: Datos, { monto, plazo, franquicia }: Consulta): Resultado[] {
   const catalogo = datos.catalogo!, requisitos = datos.requisitos!, smmlv = requisitos.smmlv.valor;
   const bancos = new Map(catalogo.bancos.map((b) => [b.id, b]));
   return (datos.entidades as EntidadTarjeta[]).flatMap((e) => {
@@ -147,7 +146,6 @@ function calcularTarjetas(datos: Datos, { monto, plazo, franquicia, ingreso, sit
         fuente: t.fuente ?? banco!.fuente,
         fuenteRequisitos: regla?.fuente,
         solo: regla?.solo,
-        acceso: dijoIngreso(ingreso) ? acceso(regla, smmlv, ingreso, situacion) : undefined,
         nota: [
           t.interesUnaCuota === "banco" ? "Cobra intereses desde el primer mes, aunque pagues a una cuota." : "",
           t.interesUnaCuota === "prensa" ? "Según la prensa de 2023, cobra intereses aunque pagues a una cuota. Así la calculamos; confírmalo con el banco." : "",
@@ -176,7 +174,7 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     mapa: "Cada anillo hacia afuera paga menos",
     titulo: "¿Qué CDT paga más?",
     frase: { antes: "Quiero invertir", medio: "en un CDT a" },
-    inicial: { monto: 5_000_000, plazo: 180, franquicia: "todas", ...SIN_INGRESO },
+    inicial: { monto: 5_000_000, plazo: 180, franquicia: "todas" },
     plazos: [[30, "30 días"], [45, "45 días"], [60, "60 días"], [90, "90 días"], [120, "120 días"], [180, "180 días"], [360, "360 días"], [540, "18 meses"]],
     criterios: [
       { id: "ganancia", nombre: "Mayor ganancia", gana: "mayor", formato: pesos, distancia: (n) => `${pesos(n)} menos` },
@@ -197,7 +195,7 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     mapa: "Cada anillo hacia afuera cuesta más",
     titulo: "¿Qué tarjeta de crédito cuesta menos?",
     frase: { antes: "Quiero comprar", medio: "con tarjeta de crédito a" },
-    inicial: { monto: 1_000_000, plazo: 12, franquicia: "todas", ...SIN_INGRESO },
+    inicial: { monto: 1_000_000, plazo: 12, franquicia: "todas" },
     plazos: [[1, "1 cuota"], [3, "3 cuotas"], [6, "6 cuotas"], [12, "12 cuotas"], [24, "24 cuotas"], [36, "36 cuotas"]],
     criterios: [
       { id: "costo", nombre: "Menor costo total", gana: "menor", formato: pesos, distancia: masPesos },
@@ -220,7 +218,7 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     mapa: "Cada anillo hacia afuera cobra una cuota más alta",
     titulo: "¿Qué préstamo de libre inversión cobra menos?",
     frase: { antes: "Necesito", medio: "prestados para pagar en" },
-    inicial: { monto: 10_000_000, plazo: 36, franquicia: "todas", ...SIN_INGRESO },
+    inicial: { monto: 10_000_000, plazo: 36, franquicia: "todas" },
     plazos: [[12, "12 meses"], [24, "24 meses"], [36, "36 meses"], [48, "48 meses"], [60, "60 meses"], [72, "72 meses"], [84, "84 meses"], [120, "120 meses"]],
     criterios: [
       { id: "cuota", nombre: "Cuota mensual más baja", gana: "menor", formato: pesos, distancia: masPesos },
