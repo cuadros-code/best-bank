@@ -1,0 +1,30 @@
+{
+  "name": "best-bank",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "datos": "node scripts/recolectar.mjs",
+    "vigilar": "node scripts/vigilar-tarifas.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2",
+    "unpdf": "^3.1.0"
+  }
+}

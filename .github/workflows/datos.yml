@@ -1,0 +1,33 @@
+name: Actualizar datos
+on:
+  schedule:
+    - cron: "17 12 * * 1-6" # 7:17 a. m. en Bogotá, lunes a sábado
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: datos
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      # Si un producto falla, conserva su JSON anterior; los demás sí se publican y la ejecución queda en rojo.
+      - id: datos
+        run: npm run datos
+        continue-on-error: true
+      - run: npm run build
+      - name: Guardar cambios
+        run: |
+          git add data
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Datos SFC $(TZ=America/Bogota date +%F)"
+          git push
+      - if: steps.datos.outcome == 'failure'
+        run: echo "::error::Al menos un producto no se actualizó. Revisa el paso de datos." && exit 1

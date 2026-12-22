@@ -1,0 +1,33 @@
+name: Vigilar tarifarios
+on:
+  schedule:
+    - cron: "23 13 2 * *" # día 2 de cada mes, 8:23 a. m. en Bogotá
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # Sale con 1 cuando hay novedades y con 2 cuando falla.
+      - id: revision
+        run: |
+          codigo=0
+          npm run -s vigilar -- --informe=informe.md || codigo=$?
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+          test "$codigo" -lt 2
+      # Se abre siempre: algunos bancos solo se pueden revisar en el navegador.
+      - name: Avisar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOVEDADES: ${{ steps.revision.outputs.codigo }}
+        run: |
+          titulo="Tarifas $(TZ=America/Bogota date +%Y-%m): sin novedades"
+          test "$NOVEDADES" = 1 && titulo="Tarifas $(TZ=America/Bogota date +%Y-%m): hay cuotas por corregir"
+          gh issue create --title "$titulo" --body-file informe.md

@@ -1,0 +1,39 @@
+name: Publicar sitio
+on:
+  push:
+    branches: [main]
+  # Los commits del robot no disparan "push": por eso se publica también al terminar la actualización de datos.
+  workflow_run:
+    workflows: [Actualizar datos]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.sitio.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: npm run build
+        env:
+          RUTA_BASE: ${{ steps.pages.outputs.base_path }}
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: out }
+      - id: sitio
+        uses: actions/deploy-pages@v4

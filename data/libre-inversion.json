@@ -1,0 +1,730 @@
+{
+ "corte": "2026-12-11",
+ "desde": "2026-11-14",
+ "fuente": "https://www.datos.gov.co/d/qzsc-9esp",
+ "usura": 29.27,
+ "entidades": [
+  {
+   "id": "av-villas",
+   "nombre": "AV Villas",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 20.52,
+     "creditos": 94
+    },
+    "36": {
+     "tasa": 19.45,
+     "creditos": 689
+    },
+    "60": {
+     "tasa": 18.83,
+     "creditos": 807
+    },
+    "84": {
+     "tasa": 19.13,
+     "creditos": 2097
+    },
+    "120": {
+     "tasa": 25.27,
+     "creditos": 6
+    }
+   }
+  },
+  {
+   "id": "banco-agrario",
+   "nombre": "Banco Agrario",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 24.1,
+     "creditos": 1
+    },
+    "36": {
+     "tasa": 24.63,
+     "creditos": 8
+    },
+    "60": {
+     "tasa": 24.27,
+     "creditos": 46
+    },
+    "84": {
+     "tasa": 26.69,
+     "creditos": 23
+    },
+    "120": {
+     "tasa": 18.3,
+     "creditos": 1
+    }
+   }
+  },
+  {
+   "id": "banco-caja-social",
+   "nombre": "Banco Caja Social",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 23.98,
+     "creditos": 484
+    },
+    "36": {
+     "tasa": 24.02,
+     "creditos": 2995
+    },
+    "60": {
+     "tasa": 22.95,
+     "creditos": 5235
+    }
+   }
+  },
+  {
+   "id": "banco-contactar",
+   "nombre": "Banco Contactar",
+   "tipo": "banco",
+   "plazos": {
+    "36": {
+     "tasa": 28.34,
+     "creditos": 6
+    }
+   }
+  },
+  {
+   "id": "banco-de-bogota",
+   "nombre": "Banco de Bogotá",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 26.82,
+     "creditos": 516
+    },
+    "36": {
+     "tasa": 25.8,
+     "creditos": 20130
+    },
+    "60": {
+     "tasa": 24.41,
+     "creditos": 11627
+    },
+    "84": {
+     "tasa": 21.33,
+     "creditos": 17376
+    }
+   }
+  },
+  {
+   "id": "banco-de-occidente",
+   "nombre": "Banco de Occidente",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 22.66,
+     "creditos": 17
+    },
+    "36": {
+     "tasa": 20.93,
+     "creditos": 144
+    },
+    "60": {
+     "tasa": 20.77,
+     "creditos": 394
+    },
+    "84": {
+     "tasa": 20.93,
+     "creditos": 2574
+    },
+    "120": {
+     "tasa": 14.69,
+     "creditos": 37
+    }
+   }
+  },
+  {
+   "id": "banco-falabella",
+   "nombre": "Banco Falabella",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 23.51,
+     "creditos": 3514
+    },
+    "36": {
+     "tasa": 23.87,
+     "creditos": 5330
+    },
+    "60": {
+     "tasa": 23.48,
+     "creditos": 3773
+    },
+    "84": {
+     "tasa": 23.26,
+     "creditos": 4408
+    }
+   }
+  },
+  {
+   "id": "banco-finandina",
+   "nombre": "Banco Finandina",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 27.85,
+     "creditos": 26
+    },
+    "36": {
+     "tasa": 28.41,
+     "creditos": 97
+    },
+    "60": {
+     "tasa": 28.36,
+     "creditos": 139
+    },
+    "84": {
+     "tasa": 28.45,
+     "creditos": 55
+    }
+   }
+  },
+  {
+   "id": "banco-mundo-mujer",
+   "nombre": "Banco Mundo Mujer",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 28.58,
+     "creditos": 1756
+    },
+    "36": {
+     "tasa": 28.38,
+     "creditos": 4987
+    },
+    "60": {
+     "tasa": 27.15,
+     "creditos": 75
+    }
+   }
+  },
+  {
+   "id": "banco-popular",
+   "nombre": "Banco Popular",
+   "tipo": "banco",
+   "plazos": {
+    "36": {
+     "tasa": 24.99,
+     "creditos": 1
+    },
+    "60": {
+     "tasa": 25.06,
+     "creditos": 1
+    },
+    "84": {
+     "tasa": 25.14,
+     "creditos": 2
+    }
+   }
+  },
+  {
+   "id": "banco-santander",
+   "nombre": "Banco Santander",
+   "tipo": "banco",
+   "plazos": {
+    "36": {
+     "tasa": 5,
+     "creditos": 4
+    },
+    "60": {
+     "tasa": 5,
+     "creditos": 6
+    },
+    "84": {
+     "tasa": 5,
+     "creditos": 12
+    }
+   }
+  },
+  {
+   "id": "banco-serfinanza",
+   "nombre": "Banco Serfinanza",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 23.14,
+     "creditos": 68
+    },
+    "36": {
+     "tasa": 23.7,
+     "creditos": 156
+    },
+    "60": {
+     "tasa": 23.65,
+     "creditos": 222
+    },
+    "84": {
+     "tasa": 22.21,
+     "creditos": 225
+    }
+   }
+  },
+  {
+   "id": "banco-union",
+   "nombre": "Banco Unión",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 28.59,
+     "creditos": 19
+    },
+    "36": {
+     "tasa": 28.66,
+     "creditos": 5
+    },
+    "60": {
+     "tasa": 20.98,
+     "creditos": 1
+    }
+   }
+  },
+  {
+   "id": "bancolombia",
+   "nombre": "Bancolombia",
+   "tipo": "banco",
+   "plazos": {
+    "36": {
+     "tasa": 22.08,
+     "creditos": 3
+    },
+    "60": {
+     "tasa": 21.55,
+     "creditos": 35998
+    },
+    "84": {
+     "tasa": 17.61,
+     "creditos": 23
+    },
+    "120": {
+     "tasa": 14.71,
+     "creditos": 1
+    }
+   }
+  },
+  {
+   "id": "bancoomeva",
+   "nombre": "Bancoomeva",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 23.9,
+     "creditos": 21
+    },
+    "36": {
+     "tasa": 23.1,
+     "creditos": 32
+    },
+    "60": {
+     "tasa": 23.18,
+     "creditos": 80
+    },
+    "84": {
+     "tasa": 23.25,
+     "creditos": 686
+    },
+    "120": {
+     "tasa": 27.12,
+     "creditos": 1
+    }
+   }
+  },
+  {
+   "id": "bbva",
+   "nombre": "BBVA",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 23.39,
+     "creditos": 16
+    },
+    "36": {
+     "tasa": 22.19,
+     "creditos": 4368
+    },
+    "60": {
+     "tasa": 22.19,
+     "creditos": 12568
+    },
+    "84": {
+     "tasa": 20.68,
+     "creditos": 1729
+    },
+    "120": {
+     "tasa": 23.66,
+     "creditos": 1
+    }
+   }
+  },
+  {
+   "id": "coltefinanciera",
+   "nombre": "Coltefinanciera",
+   "tipo": "financiamiento",
+   "plazos": {
+    "12": {
+     "tasa": 28.06,
+     "creditos": 1083
+    },
+    "36": {
+     "tasa": 28.05,
+     "creditos": 381
+    },
+    "60": {
+     "tasa": 27.44,
+     "creditos": 6
+    }
+   }
+  },
+  {
+   "id": "confiar",
+   "nombre": "Confiar",
+   "tipo": "cooperativa",
+   "plazos": {
+    "12": {
+     "tasa": 18.61,
+     "creditos": 138
+    },
+    "36": {
+     "tasa": 15.87,
+     "creditos": 869
+    },
+    "60": {
+     "tasa": 22.75,
+     "creditos": 227
+    },
+    "84": {
+     "tasa": 22.81,
+     "creditos": 3
+    }
+   }
+  },
+  {
+   "id": "coopcentral",
+   "nombre": "Coopcentral",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 20,
+     "creditos": 1
+    },
+    "36": {
+     "tasa": 19.76,
+     "creditos": 4
+    },
+    "60": {
+     "tasa": 16.97,
+     "creditos": 9
+    }
+   }
+  },
+  {
+   "id": "cooperativa-financiera-de-antioquia",
+   "nombre": "Cooperativa Financiera de Antioquia",
+   "tipo": "cooperativa",
+   "plazos": {
+    "12": {
+     "tasa": 23.07,
+     "creditos": 46
+    },
+    "36": {
+     "tasa": 23.12,
+     "creditos": 228
+    },
+    "60": {
+     "tasa": 24.62,
+     "creditos": 222
+    },
+    "84": {
+     "tasa": 26.11,
+     "creditos": 100
+    }
+   }
+  },
+  {
+   "id": "cotrafa",
+   "nombre": "Cotrafa",
+   "tipo": "cooperativa",
+   "plazos": {
+    "12": {
+     "tasa": 21.06,
+     "creditos": 32
+    },
+    "36": {
+     "tasa": 22.85,
+     "creditos": 213
+    },
+    "60": {
+     "tasa": 24.09,
+     "creditos": 879
+    },
+    "84": {
+     "tasa": 18.53,
+     "creditos": 162
+    }
+   }
+  },
+  {
+   "id": "credifamilia",
+   "nombre": "Credifamilia",
+   "tipo": "financiamiento",
+   "plazos": {
+    "12": {
+     "tasa": 19.03,
+     "creditos": 385
+    }
+   }
+  },
+  {
+   "id": "crezcamos",
+   "nombre": "Crezcamos",
+   "tipo": "financiamiento",
+   "plazos": {
+    "36": {
+     "tasa": 24.35,
+     "creditos": 6
+    },
+    "60": {
+     "tasa": 25.24,
+     "creditos": 10
+    },
+    "84": {
+     "tasa": 23.5,
+     "creditos": 2
+    },
+    "120": {
+     "tasa": 25.3,
+     "creditos": 8
+    }
+   }
+  },
+  {
+   "id": "davivienda",
+   "nombre": "Davivienda",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 23.43,
+     "creditos": 3079
+    },
+    "36": {
+     "tasa": 23.19,
+     "creditos": 8174
+    },
+    "60": {
+     "tasa": 22.4,
+     "creditos": 17155
+    },
+    "84": {
+     "tasa": 23.14,
+     "creditos": 5100
+    },
+    "120": {
+     "tasa": 17.73,
+     "creditos": 1
+    }
+   }
+  },
+  {
+   "id": "financiera-juriscoop",
+   "nombre": "Financiera Juriscoop",
+   "tipo": "financiamiento",
+   "plazos": {
+    "12": {
+     "tasa": 28,
+     "creditos": 58
+    },
+    "36": {
+     "tasa": 25.6,
+     "creditos": 3
+    },
+    "60": {
+     "tasa": 26.51,
+     "creditos": 13
+    }
+   }
+  },
+  {
+   "id": "gnb-sudameris",
+   "nombre": "GNB Sudameris",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 16.87,
+     "creditos": 11
+    },
+    "36": {
+     "tasa": 18.89,
+     "creditos": 12
+    },
+    "60": {
+     "tasa": 14,
+     "creditos": 18
+    },
+    "84": {
+     "tasa": 19.84,
+     "creditos": 6
+    }
+   }
+  },
+  {
+   "id": "jfk-cooperativa-financiera",
+   "nombre": "JFK Cooperativa Financiera",
+   "tipo": "cooperativa",
+   "plazos": {
+    "12": {
+     "tasa": 21.08,
+     "creditos": 212
+    },
+    "36": {
+     "tasa": 23.34,
+     "creditos": 1107
+    },
+    "60": {
+     "tasa": 23.07,
+     "creditos": 1425
+    },
+    "84": {
+     "tasa": 22.29,
+     "creditos": 559
+    },
+    "120": {
+     "tasa": 16.12,
+     "creditos": 4
+    }
+   }
+  },
+  {
+   "id": "la-hipotecaria",
+   "nombre": "La Hipotecaria",
+   "tipo": "financiamiento",
+   "plazos": {
+    "60": {
+     "tasa": 19.6,
+     "creditos": 1
+    },
+    "84": {
+     "tasa": 23.88,
+     "creditos": 12
+    }
+   }
+  },
+  {
+   "id": "lulo-bank",
+   "nombre": "Lulo Bank",
+   "tipo": "banco",
+   "plazos": {
+    "12": {
+     "tasa": 21.56,
+     "creditos": 1400
+    },
+    "36": {
+     "tasa": 20.88,
+     "creditos": 2706
+    },
+    "60": {
+     "tasa": 23.48,
+     "creditos": 2868
+    }
+   }
+  },
+  {
+   "id": "mibanco",
+   "nombre": "Mibanco",
+   "tipo": "banco",
+   "plazos": {
+    "36": {
+     "tasa": 28,
+     "creditos": 1
+    }
+   }
+  },
+  {
+   "id": "nequi",
+   "nombre": "Nequi",
+   "tipo": "financiamiento",
+   "plazos": {
+    "12": {
+     "tasa": 27.17,
+     "creditos": 392
+    },
+    "36": {
+     "tasa": 27.08,
+     "creditos": 3279
+    },
+    "60": {
+     "tasa": 27.1,
+     "creditos": 7359
+    },
+    "84": {
+     "tasa": 25.83,
+     "creditos": 17
+    }
+   }
+  },
+  {
+   "id": "nu",
+   "nombre": "Nu",
+   "tipo": "financiamiento",
+   "plazos": {
+    "12": {
+     "tasa": 24.12,
+     "creditos": 1847
+    },
+    "36": {
+     "tasa": 24.13,
+     "creditos": 1935
+    },
+    "60": {
+     "tasa": 23.46,
+     "creditos": 941
+    },
+    "84": {
+     "tasa": 23.56,
+     "creditos": 105
+    }
+   }
+  },
+  {
+   "id": "rappipay",
+   "nombre": "RappiPay",
+   "tipo": "financiamiento",
+   "plazos": {
+    "12": {
+     "tasa": 19.03,
+     "creditos": 631
+    },
+    "36": {
+     "tasa": 22.56,
+     "creditos": 1773
+    },
+    "60": {
+     "tasa": 24.6,
+     "creditos": 798
+    },
+    "84": {
+     "tasa": 26.29,
+     "creditos": 64
+    }
+   }
+  },
+  {
+   "id": "tuya",
+   "nombre": "Tuya",
+   "tipo": "financiamiento",
+   "plazos": {
+    "12": {
+     "tasa": 27.33,
+     "creditos": 47
+    },
+    "36": {
+     "tasa": 27.38,
+     "creditos": 1183
+    }
+   }
+  }
+ ]
+}
