@@ -6,19 +6,22 @@ import { transformarCdt, transformarLibre, transformarTarjetas, validar } from "
 import { comparar, enlacesTarifarios, montos, textoDeHtml } from "../scripts/lib/vigilar.mjs";
 import { clave, coincide } from "../lib/formato.ts";
 import { acceso, minimo, reglaDe, reglasHuerfanas } from "../lib/requisitos.ts";
+import { anillos, redonda, trazar } from "../lib/mapa.ts";
+import { escribir, leer, productoDe, vistaInicial } from "../lib/enlace.ts";
+import { clasificar, PRODUCTOS } from "../lib/productos.ts";
 import { cuotaFija, interesCompra, rendimientoCdt } from "../lib/finanzas.ts";
 
-const cdt = (o) => ({ tipoentidad: "1", codigoentidad: "7", nombreentidad: "Bancolombia", subcuenta: "110", descripcion: "A 180 DIAS", tasa: "10", monto: "100", ...o });
+const cdt = (o) => ({ tipoentidad: "1", codigoentidad: "7", nombreentidad: "Bancolombia", subcuenta: "110", fechacorte: "2026-12-18", descripcion: "A 180 DIAS", tasa: "10", monto: "100", ...o });
 
 test("CDT pondera por monto y descarta filas ambiguas y de segundo piso, pero conserva tasas bajas", () => {
   const avisos = new Set();
   const r = transformarCdt([
-    cdt({}), cdt({ tasa: "12", monto: "300" }),
+    cdt({}), cdt({ tasa: "12", monto: "300", fechacorte: "2026-12-17" }),
     cdt({ subcuenta: "40", descripcion: "A 30 DIAS", tasa: "99" }),
     cdt({ subcuenta: "70", descripcion: "A 90 DIAS", tasa: "0.05" }),
     cdt({ tipoentidad: "22", codigoentidad: "2" }),
   ], avisos);
-  assert.deepEqual(r, [{ id: "bancolombia", nombre: "Bancolombia", tipo: "banco", tasas: { 90: 0.05, 180: 11.5 } }]);
+  assert.deepEqual(r, [{ id: "bancolombia", nombre: "Bancolombia", tipo: "banco", tasas: { 90: 0.05, 180: 11.5 }, dias: { 90: 1, 180: 2 } }]);
   assert.equal(avisos.size, 0);
 });
 
@@ -77,6 +80,7 @@ test("fórmulas financieras", () => {
   const cuota = cuotaFija(1e6, 26.824179, 12); // 2 % mensual
   assert.ok(Math.abs(cuota - 94559.6) < 0.5);
   assert.equal(interesCompra(1e6, 28, 1), 0);
+  assert.ok(Math.abs(interesCompra(1e6, 26.824179456, 1, true) - 20000) < 0.01);
   // Contraste con la tabla de amortización de abono constante a capital
   let saldo = 1.2e6, suma = 0;
   for (let k = 0; k < 12; k++) { suma += saldo * 0.02; saldo -= 1e5; }
@@ -106,6 +110,8 @@ test("el catálogo de tarjetas es coherente y cada tarjeta es única", () => {
 test("la búsqueda acepta palabras en cualquier orden y sin tildes", () => {
   assert.ok(coincide("Visa Clásica Bancolombia", "bancolombia clasica"));
   assert.ok(!coincide("Visa Clásica Bancolombia", "oro bancolombia"));
+  assert.ok(coincide("Morada Nu", "nu"));
+  assert.ok(!coincide("Platinum Banco Caja Social", "nu"));
 });
 
 test("vigilar lee montos de páginas y PDF sin confundir otros números", () => {
@@ -157,4 +163,53 @@ test("Requisitos: compara el ingreso según la situación y no adivina lo que fa
   const reglas = [{ banco: "a", tarjetas: "todas", salarios: 1 }, { banco: "a", tarjetas: ["Oro"], salarios: 2 }];
   assert.equal(reglaDe({ reglas }, "a", "Oro").salarios, 2);
   assert.equal(reglaDe({ reglas }, "a", "Azul").salarios, 1);
+});
+
+test("El mapa separa por dinero: anillos redondos, crecientes y sin puntos encima", () => {
+  assert.deepEqual([1, 9001, 10000, 10001, 260000].map(redonda), [1, 10000, 10000, 20000, 300000]);
+  const lista = Array.from({ length: 100 }, (_, i) => ({ diferencia: i < 30 ? i * 100 : i * 5000 }));
+  const cortes = anillos(lista);
+  assert.ok(cortes.length > 1);
+  cortes.forEach((c, k) => {
+    assert.equal(lista.filter((x) => x.diferencia <= c.tope).length, c.dentro);
+    if (k) assert.ok(c.tope > cortes[k - 1].tope);
+  });
+  const { puntos, radios } = trazar(100, cortes), lejos = puntos.map((p) => Math.hypot(p.x - 500, p.y - 500));
+  radios.forEach((r, k) => lejos.forEach((d, i) => assert.equal(d < r, i < cortes[k].dentro)));
+  // Ningún punto pisa la línea de un anillo, con pocas o con muchas opciones.
+  for (const total of [21, 45, 344]) {
+    const cortes = [0.1, 0.25, 0.75].map((p, k) => ({ tope: k + 1, dentro: Math.ceil(total * p) })), t = trazar(total, cortes);
+    for (const p of t.puntos) for (const r of t.radios) assert.ok(Math.abs(Math.hypot(p.x - 500, p.y - 500) - r) > p.radio, `${total}`);
+  }
+  assert.deepEqual(anillos([]), []);
+  assert.deepEqual(anillos(Array(20).fill({ diferencia: 0 })), []);
+});
+
+test("Cada entidad enlaza a un sitio oficial, salvo las que no pudimos confirmar", () => {
+  const leer = (f) => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url), "utf8"));
+  const sitios = leer("sitios"), ids = ["cdt", "libre-inversion", "tarjetas"].flatMap((f) => leer(f).entidades.map((e) => e.id));
+  assert.deepEqual([...new Set(ids)].filter((id) => !sitios[id]), ["plata"]);
+  for (const u of Object.values(sitios)) assert.match(u, /^https:\/\/[^/]+\//);
+});
+
+test("La dirección conserva la vista, nunca el ingreso, e ignora valores inventados", () => {
+  const v = leer("tarjetas", "?monto=2000000&plazo=6&q=visa+oro&orden=cuota&entidad=Nu&franquicia=visa&comparar=a,b,c,d&frente=1&ver=x");
+  assert.deepEqual([v.consulta.monto, v.consulta.plazo, v.consulta.franquicia, v.orden, v.entidad, v.comparar.length, v.frente], [2000000, 6, "visa", "cuota", "Nu", 3, true]);
+  assert.deepEqual(leer("tarjetas", escribir("tarjetas", v)), v);
+  assert.ok(!escribir("tarjetas", { ...v, consulta: { ...v.consulta, ingreso: 7654321 } }).includes("7654321"));
+  assert.deepEqual(leer("cdt", "?monto=-5&plazo=7&orden=zzz&tipo=otro&franquicia=visa"), vistaInicial("cdt"));
+  assert.equal(escribir("cdt", vistaInicial("cdt")), "");
+  assert.equal(productoDe("?producto=cdt"), "cdt");
+  assert.equal(productoDe("?producto=otro"), "tarjetas");
+});
+
+test("A una cuota no hay costos falsos de cero ni gana una tarjeta restringida", () => {
+  const abrir = (f) => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url), "utf8"));
+  const datos = { ...abrir("tarjetas"), catalogo: abrir("tarjetas-catalogo"), requisitos: abrir("requisitos-tarjetas"), sitios: abrir("sitios") };
+  const p = PRODUCTOS.tarjetas, { lista } = clasificar(p.calcular(datos, { ...p.inicial, plazo: 1 }), p.criterios[0]);
+  const de = (nombre) => lista.find((r) => r.nombre === nombre);
+  assert.ok(de("American Express Libre").valor > 15000);
+  assert.ok(de("Mastercard Ideal").valor > 15000);
+  assert.equal(lista[0].solo, undefined);
+  assert.match(lista[0].motivo, /Suponemos/);
 });

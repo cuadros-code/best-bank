@@ -1,6 +1,6 @@
-import { cuotaFija, interesCompra, mensual, rendimientoCdt } from "./finanzas";
-import { clave, fecha, numero, pesos, porcentaje } from "./formato";
-import { acceso, dijoIngreso, minimo, reglaDe } from "./requisitos";
+import { cuotaFija, interesCompra, mensual, rendimientoCdt, RETENCION_CDT, SEGURO_DEPOSITOS } from "./finanzas.ts";
+import { clave, fecha, numero, pesos, porcentaje } from "./formato.ts";
+import { acceso, dijoIngreso, minimo, reglaDe } from "./requisitos.ts";
 import type { Consulta, Datos, Entidad, EntidadCdt, EntidadLibre, EntidadTarjeta, Franquicia, ProductoId, Resultado } from "./tipos";
 
 /**
@@ -20,23 +20,33 @@ export type Producto = {
   id: ProductoId;
   nombre: string;
   corto: string;
-  /** Antecede a la cifra principal: "Te cuesta $128.673". */
-  verbo: string;
+  /** Qué es la cifra principal. */
+  cifra: string;
+  /** Con qué se presenta la primera del ranking. */
+  mejor: string;
+  /** Cómo se lee la distancia al primero en el mapa: "+$10.000" o "−$10.000". */
+  signo: "+" | "−";
+  mapa: string;
   titulo: string;
   frase: { antes: string; medio: string };
   inicial: Consulta;
   plazos: [number, string][];
   criterios: Criterio[];
   aclaracion: string;
+  /** Lo que hay que saber antes de firmar. */
+  aviso: (c: Consulta) => string;
   /** Cómo se llama en plural lo que se compara. */
   unidad: string;
+  singular: string;
   aparte?: { titulo: string; texto: string };
   calcular: (datos: Datos, c: Consulta) => Resultado[];
 };
 
 const SIN_INGRESO = { ingreso: 0, situacion: "empleado" } as const;
-const MIN_CREDITOS = 30;
-const base = ({ id, nombre, tipo }: Entidad) => ({ id, nombre, tipo });
+const MIN_CREDITOS = 30, POCOS_CREDITOS = 100;
+/** Menos días que estos con CDT abiertos en la semana no hacen un promedio confiable. */
+const MIN_DIAS_CDT = 3;
+const base = ({ id, nombre, tipo }: Entidad, datos: Datos) => ({ id, nombre, tipo, sitio: datos.sitios[id] });
 const puntos = (n: number) => `${porcentaje(n).replace(" %", "")} puntos`;
 const masPesos = (n: number) => `${pesos(n)} más`;
 
@@ -54,12 +64,18 @@ function calcularCdt(datos: Datos, { monto, plazo }: Consulta): Resultado[] {
     const tasa = e.tasas[plazo];
     if (tasa === undefined) return [];
     const ganancia = rendimientoCdt(monto, tasa, plazo);
+    const [mejorPlazo, mejorTasa] = Object.entries(e.tasas).filter(([p]) => e.dias[p] >= MIN_DIAS_CDT || Number(p) === plazo).reduce((a, b) => (b[1] > a[1] ? b : a));
     return [{
-      ...base(e),
-      valores: { ganancia, mejorTasa: Math.max(...Object.values(e.tasas)) },
+      ...base(e, datos),
+      valores: { ganancia },
       resumen: `${porcentaje(tasa)} E.A.`,
-      detalles: [
-        ["Recibes al final", pesos(monto + ganancia)],
+      motivo: `Pagó ${porcentaje(tasa)} E.A. en promedio la última semana. Tras la retención habitual del 4 %, te quedarían ${pesos(ganancia * (1 - RETENCION_CDT))}.`,
+      margen: rendimientoCdt(monto, tasa + 1, plazo) - ganancia,
+      aparte: e.dias[plazo] < MIN_DIAS_CDT,
+      detalles: () => [
+        ["Ganancia tras la retención del 4 %", pesos(ganancia * (1 - RETENCION_CDT))],
+        ["Recibes al final, antes de impuestos", pesos(monto + ganancia)],
+        ["Su mejor tasa", `${porcentaje(mejorTasa)} a ${NOMBRE_PLAZO_CDT[mejorPlazo].toLowerCase()}`],
         ...Object.entries(e.tasas).map(([p, t]): [string, string] => [NOMBRE_PLAZO_CDT[p], porcentaje(t)]),
       ],
     }];
@@ -75,10 +91,13 @@ function calcularLibre(datos: Datos, { monto, plazo }: Consulta): Resultado[] {
     const cuota = cuotaFija(monto, p.tasa, plazo);
     const intereses = cuota * plazo - monto;
     return [{
-      ...base(e),
+      ...base(e, datos),
       valores: { cuota, intereses, creditos: p.creditos },
       resumen: `${porcentaje(p.tasa)} E.A.`,
-      detalles: [
+      motivo: `Cobró ${porcentaje(p.tasa)} E.A. en promedio. En ${plazo} meses pagarías ${pesos(intereses)} de intereses.`,
+      margen: cuotaFija(monto, p.tasa + 1, plazo) - cuota,
+      nota: p.creditos < POCOS_CREDITOS ? `Pocos datos: el promedio sale de solo ${numero(p.creditos)} créditos.` : undefined,
+      detalles: () => [
         ["Cuota mensual", pesos(cuota)],
         ["Intereses en total", pesos(intereses)],
         ["Pagas en total", pesos(monto + intereses)],
@@ -97,7 +116,7 @@ function calcularTarjetas(datos: Datos, { monto, plazo, franquicia, ingreso, sit
     const banco = bancos.get(e.id);
     const tarjetas = (banco?.tarjetas ?? []).filter((t) => franquicia === "todas" || t.franquicia === franquicia).map((t): Resultado => {
       const tasa = t.tasa ?? e.tasa;
-      const interes = interesCompra(monto, tasa, plazo);
+      const interes = interesCompra(monto, tasa, plazo, !!t.interesUnaCuota);
       const cuotas = t.cuota * Math.max(plazo - (t.gratis ?? 0), 0);
       const regla = reglaDe(requisitos, e.id, t.nombre);
       const min = minimo(regla, smmlv, "empleado"), minIndependiente = minimo(regla, smmlv, "independiente");
@@ -106,7 +125,15 @@ function calcularTarjetas(datos: Datos, { monto, plazo, franquicia, ingreso, sit
         id: clave(`${e.id} ${t.nombre}`), nombre: t.nombre, entidad: e.nombre, tipo: e.tipo,
         valores: { costo: interes + cuotas, cuota: t.cuota, tasa },
         resumen: `${t.cuota === 0 ? "Sin cuota de manejo" : `Cuota de manejo de ${rango(t.desde ?? t.cuota, t.cuota)}`}${t.gratis ? `, gratis ${t.gratis} meses` : ""}${regla?.solo ? `. Solo para ${regla.solo}` : ""}`,
-        detalles: [
+        motivo: [
+          interes
+            ? `${pesos(interes)} de intereses${cuotas ? ` y ${pesos(cuotas)} de cuota de manejo` : t.cuota ? "" : " y sin cuota de manejo"}.`
+            : `${cuotas ? `${pesos(cuotas)} de cuota de manejo. ` : t.cuota ? "" : "Sin cuota de manejo. "}Suponemos que no cobra intereses a una cuota; confírmalo con el banco.`,
+          t.gratis && t.cuota ? `La cuota es gratis ${t.gratis} meses; después, ${pesos(t.cuota)} al mes.` : "",
+        ].filter(Boolean).join(" "),
+        margen: interesCompra(monto, tasa + 1, plazo, !!t.interesUnaCuota) - interes,
+        sitio: datos.sitios[e.id],
+        detalles: () => [
           ["Ingreso mínimo", min === null ? "El banco no lo publica" : `${rango(min, regla!.hasta ?? min)}${regla!.general ? ", mínimo general del banco" : ""}`],
           ...(minIndependiente !== min ? [["Ingreso mínimo si eres independiente", pesos(minIndependiente!)] as [string, string]] : []),
           ...(regla?.otros ? [["Otros requisitos", regla.otros] as [string, string]] : []),
@@ -119,8 +146,11 @@ function calcularTarjetas(datos: Datos, { monto, plazo, franquicia, ingreso, sit
         ],
         fuente: t.fuente ?? banco!.fuente,
         fuenteRequisitos: regla?.fuente,
+        solo: regla?.solo,
         acceso: dijoIngreso(ingreso) ? acceso(regla, smmlv, ingreso, situacion) : undefined,
         nota: [
+          t.interesUnaCuota === "banco" ? "Cobra intereses desde el primer mes, aunque pagues a una cuota." : "",
+          t.interesUnaCuota === "prensa" ? "Según la prensa de 2023, cobra intereses aunque pagues a una cuota. Así la calculamos; confírmalo con el banco." : "",
           t.condicion,
           datos.usura && tasa > datos.usura ? `La tasa reportada supera el tope legal de ese trimestre (${porcentaje(datos.usura)}). Confírmala con la entidad.` : "",
         ].filter(Boolean).join(" ") || undefined,
@@ -129,7 +159,7 @@ function calcularTarjetas(datos: Datos, { monto, plazo, franquicia, ingreso, sit
     if (banco && !banco.faltan) return tarjetas;
     const pares = Object.entries(e.cuotas) as [Franquicia, { min: number; max: number }][];
     return [...tarjetas, {
-      ...base(e), aparte: true, valores: {}, detalles: [],
+      ...base(e, datos), aparte: true, valores: {}, motivo: "", detalles: () => [],
       resumen: banco?.faltan ?? `cuota de manejo de ${pares.map(([f, c]) => `${rango(c.min, c.max)} en ${FRANQUICIAS[f]}`).join(", ")}`,
     }];
   });
@@ -140,24 +170,31 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     id: "cdt",
     nombre: "CDT",
     corto: "CDT",
-    verbo: "Ganas",
+    cifra: "Ganarías, antes de impuestos",
+    mejor: "La ganancia estimada más alta",
+    signo: "−",
+    mapa: "Cada anillo hacia afuera paga menos",
     titulo: "¿Qué CDT paga más?",
     frase: { antes: "Quiero invertir", medio: "en un CDT a" },
     inicial: { monto: 5_000_000, plazo: 180, franquicia: "todas", ...SIN_INGRESO },
     plazos: [[30, "30 días"], [45, "45 días"], [60, "60 días"], [90, "90 días"], [120, "120 días"], [180, "180 días"], [360, "360 días"], [540, "18 meses"]],
     criterios: [
       { id: "ganancia", nombre: "Mayor ganancia", gana: "mayor", formato: pesos, distancia: (n) => `${pesos(n)} menos` },
-      { id: "mejorTasa", nombre: "Mejor tasa en cualquier plazo", gana: "mayor", formato: porcentaje, distancia: (n) => `${puntos(n)} menos` },
     ],
     aclaracion: "Tasa promedio que cada entidad pagó en la última semana, antes de impuestos. La que te ofrezcan puede cambiar según el monto y el canal.",
-    unidad: "entidades",
+    aviso: ({ monto }) => (monto > SEGURO_DEPOSITOS ? "Tu monto supera los $50 millones que cubre el seguro de depósitos por persona y entidad. Confirma también que la entidad lo tenga." : "Antes de abrirlo, confirma que la entidad tenga seguro de depósitos: cubre hasta $50 millones por persona y entidad."),
+    unidad: "entidades", singular: "entidad",
+    aparte: { titulo: "Fuera del ranking por pocos datos", texto: "Abrieron CDT a este plazo en menos de tres días de la última semana, así que su promedio no es representativo." },
     calcular: calcularCdt,
   },
   tarjetas: {
     id: "tarjetas",
     nombre: "Tarjetas de crédito",
     corto: "Tarjetas",
-    verbo: "Te cuesta",
+    cifra: "Pagarías de más, aproximadamente",
+    mejor: "El costo estimado más bajo",
+    signo: "+",
+    mapa: "Cada anillo hacia afuera cuesta más",
     titulo: "¿Qué tarjeta de crédito cuesta menos?",
     frase: { antes: "Quiero comprar", medio: "con tarjeta de crédito a" },
     inicial: { monto: 1_000_000, plazo: 12, franquicia: "todas", ...SIN_INGRESO },
@@ -168,7 +205,8 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
       { id: "tasa", nombre: "Tasa de interés más baja", gana: "menor", formato: porcentaje, distancia: (n) => `${puntos(n)} más` },
     ],
     aclaracion: "Intereses más cuota de manejo durante esos meses, descontando los meses gratis que publica cada banco. Los bancos no publican una tasa por tarjeta, así que usamos la máxima que cada uno reporta.",
-    unidad: "tarjetas",
+    aviso: () => "La cifra se suma al valor de tu compra. Tu tasa y tu cupo los define el banco cuando te aprueba.",
+    unidad: "tarjetas", singular: "tarjeta",
     aparte: { titulo: "Tarjetas que aún no podemos separar", texto: "Estas entidades tienen tarjetas cuya cuota individual no encontramos publicada. No compiten en el ranking." },
     calcular: calcularTarjetas,
   },
@@ -176,7 +214,10 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     id: "libre-inversion",
     nombre: "Libre inversión",
     corto: "Préstamos",
-    verbo: "Pagas al mes",
+    cifra: "Cuota mensual aproximada, sin seguros",
+    mejor: "La cuota promedio más baja",
+    signo: "+",
+    mapa: "Cada anillo hacia afuera cobra una cuota más alta",
     titulo: "¿Qué préstamo de libre inversión cobra menos?",
     frase: { antes: "Necesito", medio: "prestados para pagar en" },
     inicial: { monto: 10_000_000, plazo: 36, franquicia: "todas", ...SIN_INGRESO },
@@ -186,8 +227,9 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
       { id: "intereses", nombre: "Menos intereses en total", gana: "menor", formato: pesos, distancia: masPesos },
       { id: "creditos", nombre: "Más créditos entregados", gana: "mayor", formato: numero, distancia: (n) => `${numero(n)} menos` },
     ],
+    aviso: () => "Es el promedio que pagaron otros clientes. Antes de firmar, pide el Valor Total Unificado: incluye seguros y comisiones.",
     aclaracion: "Tasa promedio de los créditos entregados a personas en las últimas cuatro semanas, sin seguros. La tuya depende de tu perfil.",
-    unidad: "entidades",
+    unidad: "entidades", singular: "entidad",
     aparte: { titulo: "Fuera del ranking por pocos datos", texto: "Entregaron menos de 30 créditos a este plazo en el último mes, así que su promedio no es representativo." },
     calcular: calcularLibre,
   },
@@ -197,21 +239,34 @@ export const ORDEN: ProductoId[] = ["cdt", "tarjetas", "libre-inversion"];
 
 export type Puesto = Resultado & { puesto: number; valor: number; diferencia: number };
 
+/** Puestos de una lista ya ordenada; los empates comparten puesto. */
+export function numerar(lista: Puesto[]): Puesto[] {
+  let puesto = 0;
+  return lista.map((r, i) => {
+    if (i === 0 || r.valor !== lista[i - 1].valor) puesto = i + 1;
+    return r.puesto === puesto ? r : { ...r, puesto };
+  });
+}
+
 export function clasificar(resultados: Resultado[], criterio: Criterio) {
   const signo = criterio.gana === "mayor" ? -1 : 1;
   const compiten = resultados.filter((r) => !r.aparte)
-    .toSorted((a, b) => signo * (a.valores[criterio.id] - b.valores[criterio.id]) || (a.entidad ?? "").localeCompare(b.entidad ?? "", "es") || a.nombre.localeCompare(b.nombre, "es"));
+    // En un empate van primero las abiertas a cualquiera y luego las de menor cuota: los meses gratis se acaban.
+    .toSorted((a, b) => signo * (a.valores[criterio.id] - b.valores[criterio.id]) || Number(!!a.solo) - Number(!!b.solo) || (a.valores.cuota ?? 0) - (b.valores.cuota ?? 0) || (a.entidad ?? "").localeCompare(b.entidad ?? "", "es") || a.nombre.localeCompare(b.nombre, "es"));
   const mejor = compiten[0]?.valores[criterio.id] ?? 0;
   const peor = compiten.at(-1)?.valores[criterio.id] ?? 0;
   const medio = compiten.length >> 1;
   const mediana = !compiten.length ? 0 : compiten.length % 2
     ? compiten[medio].valores[criterio.id]
     : (compiten[medio - 1].valores[criterio.id] + compiten[medio].valores[criterio.id]) / 2;
-  let puesto = 0;
-  const lista: Puesto[] = compiten.map((r, i) => {
+  const lista = numerar(compiten.map((r) => {
     const valor = r.valores[criterio.id];
-    if (i === 0 || valor !== compiten[i - 1].valores[criterio.id]) puesto = i + 1;
-    return { ...r, puesto, valor, diferencia: Math.abs(valor - mejor) };
-  });
+    return { ...r, puesto: 0, valor, diferencia: Math.abs(valor - mejor) };
+  }));
   return { lista, mejor, peor, mediana, aparte: resultados.filter((r) => r.aparte) };
 }
+
+/** Título y subtítulo de una opción: primero la entidad, luego su tarjeta. */
+export const titulo = (r: Resultado) => r.entidad ?? r.nombre;
+export const subtitulo = (r: Resultado) => (r.entidad && r.entidad !== r.nombre ? r.nombre : undefined);
+export const nombreCompleto = (r: Resultado) => (r.entidad && !r.nombre.includes(r.entidad) ? `${r.nombre} de ${r.entidad}` : r.nombre);

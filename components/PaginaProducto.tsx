@@ -9,17 +9,17 @@ export default function PaginaProducto({ id }: { id: ProductoId }) {
   const datos = DATOS[id];
   return (
     <main className="listado" data-producto={id}>
-      <nav className="pestanas" aria-label="Productos">
-        {ORDEN.map((p) => <Link key={p} href={`/${p}/`} aria-current={p === id ? "page" : undefined}>{PRODUCTOS[p].corto}</Link>)}
-      </nav>
       <div className="encabezado">
         <h1>{PRODUCTOS[id].titulo}</h1>
-        <p>
-          {datos.catalogo ? `Cuotas de manejo revisadas el ${fecha(datos.catalogo.revisado)}. Tasas al ${fecha(datos.corte)}. ` : datos.desde ? `Datos del ${fecha(datos.desde)} al ${fecha(datos.corte)}. ` : `Tarifas vigentes al ${fecha(datos.corte)}. `}
-          <a href={datos.fuente}>{datos.catalogo ? "Fuente de las tasas: Superintendencia Financiera" : "Fuente: Superintendencia Financiera"}</a>
-        </p>
+        <nav className="pestanas" aria-label="Productos">
+          {ORDEN.map((p) => <Link key={p} href={`/${p}/`} aria-current={p === id ? "page" : undefined}>{PRODUCTOS[p].corto}</Link>)}
+        </nav>
       </div>
       <Comparador id={id} datos={datos} />
+      <p className="fuentes">
+        {datos.catalogo ? `Cuotas de manejo revisadas el ${fecha(datos.catalogo.revisado)}. Tasas al ${fecha(datos.corte)}. ` : `Datos del ${fecha(datos.desde!)} al ${fecha(datos.corte)}. `}
+        <a href={datos.fuente}>{datos.catalogo ? "Fuente de las tasas: Superintendencia Financiera" : "Fuente: Superintendencia Financiera"}</a>
+      </p>
     </main>
   );
 }

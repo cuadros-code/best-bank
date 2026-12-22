@@ -25,14 +25,17 @@ export function transformarCdt(filas, avisos) {
     const e = entidadPorCodigo(f.tipoentidad, f.codigoentidad, f.nombreentidad, avisos);
     if (!e) continue;
     const reg = mapa.get(e.id) ?? { ...e, sumas: {} };
-    const s = (reg.sumas[p[0]] ??= { m: 0, tm: 0 });
+    const s = (reg.sumas[p[0]] ??= { m: 0, tm: 0, dias: new Set() });
     s.m += monto;
     s.tm += tasa * monto;
+    s.dias.add(f.fechacorte);
     mapa.set(e.id, reg);
   }
   // Varias entidades pagan menos de 1 % en plazos cortos: son tasas reales y se conservan.
   return [...mapa.values()].map(({ sumas, ...e }) => ({
     ...e, tasas: Object.fromEntries(Object.entries(sumas).map(([k, s]) => [k, r2(s.tm / s.m)])),
+    // Días de la semana con CDT abiertos a ese plazo: con uno solo, el promedio no es representativo.
+    dias: Object.fromEntries(Object.entries(sumas).map(([k, s]) => [k, s.dias.size])),
   })).sort(orden);
 }
 

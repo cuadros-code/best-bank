@@ -49,6 +49,7 @@
     { "banco": "banco-serfinanza", "tarjetas": ["Mastercard Black"], "pesos": 5000000, "otros": "Tener entre 18 y 84 años.", "fuente": "https://bancoserfinanza.com/tarjeta-mastercard-black/" },
     { "banco": "banco-finandina", "tarjetas": ["Clásica garantizada"], "salarios": 1, "otros": "Respaldas el cupo con un CDT en el banco.", "fuente": "https://www.bancofinandina.com/productos/tarjetas-credito/tarjeta-de-credito-sin-historial-crediticio" },
     { "banco": "jfk-cooperativa-financiera", "tarjetas": "todas", "salarios": 1, "otros": "Ser mayor de edad y menor de 65 años.", "fuente": "https://www.jfk.com.co/tarjeta-de-credito/" },
+    { "banco": "banco-agrario", "tarjetas": ["Agroinsumos"], "solo": "personas cuya actividad principal es agropecuaria", "fuente": "https://www.bancoagrario.gov.co/tarjeta-credito-agroinsumos" },
     { "banco": "bancoomeva", "tarjetas": ["Coomeva Mastercard"], "solo": "asociados a la cooperativa Coomeva", "fuente": "https://www.bancoomeva.com.co/publicaciones/163526/tarjeta-de-credito-coomeva-mastercard/" }
   ]
 }

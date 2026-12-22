@@ -10,6 +10,11 @@ export function cuotaFija(monto: number, ea: number, meses: number) {
   return i === 0 ? monto / meses : (monto * i) / (1 - (1 + i) ** -meses);
 }
 
-/** Intereses de una compra con tarjeta: abono igual a capital cada mes. A una cuota no hay intereses. */
-export const interesCompra = (monto: number, ea: number, cuotas: number) =>
-  cuotas <= 1 ? 0 : (monto * mensual(ea) * (cuotas + 1)) / 2;
+/** Intereses de una compra con tarjeta: abono igual a capital cada mes. A una cuota, solo algunas tarjetas cobran. */
+export const interesCompra = (monto: number, ea: number, cuotas: number, cobraAUna = false) =>
+  cuotas <= 1 && !cobraAUna ? 0 : (monto * mensual(ea) * (cuotas + 1)) / 2;
+
+/** Retención en la fuente sobre los rendimientos de un CDT. */
+export const RETENCION_CDT = 0.04;
+/** Lo que cubre el seguro de depósitos por persona y entidad. */
+export const SEGURO_DEPOSITOS = 50_000_000;

@@ -3,7 +3,7 @@ export type TipoEntidad = "banco" | "financiamiento" | "cooperativa" | "corporac
 export type Franquicia = "mastercard" | "visa" | "amex" | "diners" | "propia";
 
 type Base = { id: string; nombre: string; tipo: TipoEntidad };
-export type EntidadCdt = Base & { tasas: Record<string, number> };
+export type EntidadCdt = Base & { tasas: Record<string, number>; /** Días de la semana con CDT abiertos a cada plazo. */ dias: Record<string, number> };
 export type EntidadLibre = Base & { plazos: Record<string, { tasa: number; creditos: number }> };
 export type EntidadTarjeta = Base & {
   tasa: number;
@@ -26,6 +26,8 @@ export type Tarjeta = {
   /** Meses iniciales sin cuota de manejo. */
   gratis?: number;
   condicion?: string;
+  /** Cobra intereses aunque se pague a una cuota: lo dice el banco, o la prensa en 2023 y falta confirmarlo. */
+  interesUnaCuota?: "banco" | "prensa";
   proxima?: { cuota: number; desde: string };
   /** Tasa propia; si falta se usa la que el banco reporta a la SFC. */
   tasa?: number;
@@ -60,7 +62,7 @@ export type Regla = {
 };
 export type Requisitos = { revisado: string; smmlv: { valor: number; anio: number }; reglas: Regla[] };
 export type Entidad = EntidadCdt | EntidadLibre | EntidadTarjeta;
-export type Datos<E = Entidad> = { corte: string; desde?: string; fuente: string; usura?: number | null; entidades: E[]; catalogo?: Catalogo; requisitos?: Requisitos };
+export type Datos<E = Entidad> = { corte: string; desde?: string; fuente: string; usura?: number | null; entidades: E[]; catalogo?: Catalogo; requisitos?: Requisitos; /** Página oficial de cada entidad, por id. */ sitios: Record<string, string> };
 
 export type Consulta = { monto: number; plazo: number; franquicia: Franquicia | "todas"; /** Ingreso mensual; 0 si no se ha dicho. */ ingreso: number; situacion: Situacion };
 
@@ -70,10 +72,20 @@ export type Resultado = Base & {
   /** Cifras por las que se puede ordenar; las claves son los id de los criterios. */
   valores: Record<string, number>;
   resumen: string;
-  detalles: [string, string][];
+  /** Cuánto cambia la cifra principal con un punto de tasa: por debajo de eso, dos opciones casi empatan. */
+  margen?: number;
+  /** Una frase que explica la cifra. */
+  motivo: string;
+  /** Función, para no armar cientos de detalles que nadie ha abierto. */
+  detalles: () => [string, string][];
+  /** Página oficial de la entidad. */
+  sitio?: string;
+  /** Documento de donde sale la tarifa. */
   fuente?: string;
   /** Página donde el banco publica los requisitos. */
   fuenteRequisitos?: string;
+  /** A quién se limita, si no es para cualquiera. */
+  solo?: string;
   /** Solo cuando se dijo el ingreso. */
   acceso?: Acceso;
   nota?: string;

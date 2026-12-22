@@ -19,6 +19,8 @@ npm run build   # sitio estático en out/
 
 - `data/requisitos-tarjetas.json`: ingreso mínimo y otros requisitos, con la página del banco que los publica. También se revisa a mano. Si un banco no publica su mínimo, no se agrega nada. `smmlv` cambia cada enero.
 
+- `data/sitios.json`: página oficial de cada entidad. Si no se puede confirmar, no se agrega: la interfaz deja la entidad sin enlace.
+
 ## Revisar las cuotas de manejo
 
 1. `npm run vigilar` compara cada tarifario con el catálogo, con la última referencia (`data/tarifarios-referencia.json`) y con los enlaces de la página de tarifas del banco. Para un solo banco: `npm run vigilar -- bbva`.

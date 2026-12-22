@@ -9,8 +9,8 @@ export const fecha = (iso: string) => dia.format(new Date(iso));
 export const sinTildes = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 /** Texto apto para un id: "Visa Clásica" pasa a "visa-clasica". */
 export const clave = (s: string) => sinTildes(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-/** Cierto si el texto contiene todas las palabras buscadas, en cualquier orden y sin importar tildes. */
+/** Cierto si cada palabra buscada inicia alguna palabra del texto, en cualquier orden y sin importar tildes: "nu" no es "Platinum". */
 export const coincide = (texto: string, busqueda: string) => {
-  const t = sinTildes(texto);
-  return sinTildes(busqueda).split(/\s+/).every((p) => t.includes(p));
+  const t = ` ${clave(texto).replaceAll("-", " ")}`;
+  return clave(busqueda).split("-").every((p) => t.includes(` ${p}`));
 };
