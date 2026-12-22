@@ -19,7 +19,8 @@ export default function Frente({ opciones, producto, criterio, aviso, cerrar, qu
 
   const orden = opciones.toSorted((a, b) => a.puesto - b.puesto), [primera] = orden;
   const detalles = orden.map((r) => new Map(r.detalles()));
-  const filas = [...new Set(detalles.flatMap((d) => [...d.keys()]))].map((k) => ({ k, valores: detalles.map((d) => d.get(k) ?? "Sin información publicada") }));
+  // La fecha de cada tarifa no ayuda a decidir: queda en el detalle.
+  const filas = [...new Set(detalles.flatMap((d) => [...d.keys()]))].filter((k) => k !== "Tarifa").map((k) => ({ k, valores: detalles.map((d) => d.get(k) ?? "Sin información publicada") }));
   const distintas = filas.filter((f) => new Set(f.valores).size > 1), iguales = filas.filter((f) => new Set(f.valores).size === 1);
 
   return (
@@ -42,8 +43,8 @@ export default function Frente({ opciones, producto, criterio, aviso, cerrar, qu
         {distintas.map(({ k, valores }) => (
           <div key={k}><dt>{k}</dt><div className="columnas">{valores.map((v, i) => <dd key={orden[i].id}><span className="oculto de-quien">{nombreCompleto(orden[i])}: </span>{v}</dd>)}</div></div>
         ))}
-        {iguales.map(({ k, valores }) => <div key={k}><dt>{k}, igual en todas</dt><dd>{valores[0]}</dd></div>)}
       </dl>
+      {iguales.length ? <p className="iguales">Igual en todas. {iguales.map(({ k, valores }) => `${k}: ${valores[0].replace(/\.$/, "")}.`).join(" ")}</p> : null}
       <div className="columnas salidas">
         {orden.map((r) => (
           <div key={r.id}>

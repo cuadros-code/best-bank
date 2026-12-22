@@ -252,16 +252,11 @@ export function clasificar(resultados: Resultado[], criterio: Criterio) {
     // En un empate van primero las abiertas a cualquiera y luego las de menor cuota: los meses gratis se acaban.
     .toSorted((a, b) => signo * (a.valores[criterio.id] - b.valores[criterio.id]) || Number(!!a.solo) - Number(!!b.solo) || (a.valores.cuota ?? 0) - (b.valores.cuota ?? 0) || (a.entidad ?? "").localeCompare(b.entidad ?? "", "es") || a.nombre.localeCompare(b.nombre, "es"));
   const mejor = compiten[0]?.valores[criterio.id] ?? 0;
-  const peor = compiten.at(-1)?.valores[criterio.id] ?? 0;
-  const medio = compiten.length >> 1;
-  const mediana = !compiten.length ? 0 : compiten.length % 2
-    ? compiten[medio].valores[criterio.id]
-    : (compiten[medio - 1].valores[criterio.id] + compiten[medio].valores[criterio.id]) / 2;
   const lista = numerar(compiten.map((r) => {
     const valor = r.valores[criterio.id];
     return { ...r, puesto: 0, valor, diferencia: Math.abs(valor - mejor) };
   }));
-  return { lista, mejor, peor, mediana, aparte: resultados.filter((r) => r.aparte) };
+  return { lista, aparte: resultados.filter((r) => r.aparte) };
 }
 
 /** Título y subtítulo de una opción: primero la entidad, luego su tarjeta. */

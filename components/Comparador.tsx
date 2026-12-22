@@ -7,8 +7,6 @@ import { coincide } from "@/lib/formato";
 import { clasificar, FRANQUICIAS, nombreCompleto, numerar, PRODUCTOS, subtitulo, titulo, type Criterio, type Puesto } from "@/lib/productos";
 import type { Datos, Franquicia, ProductoId, Resultado, TipoEntidad } from "@/lib/tipos";
 import Aviso from "./Aviso";
-import Copiar from "./Copiar";
-import Franja from "./Franja";
 import Frase from "./Frase";
 import Frente from "./Frente";
 import { useVista } from "./usarVista";
@@ -21,20 +19,17 @@ const NOMBRE_TIPO: Record<TipoEntidad, string> = {
 };
 const POR_TANDA = 25;
 
-const Fila = memo(function Fila({ r, criterio, escala, elegida, llena, alternar }: { r: Puesto; criterio: Criterio; escala: (n: number) => number; elegida: boolean; llena: boolean; alternar: (id: string) => void }) {
+const Fila = memo(function Fila({ r, criterio, elegida, llena, alternar }: { r: Puesto; criterio: Criterio; elegida: boolean; llena: boolean; alternar: (id: string) => void }) {
   const [abierta, setAbierta] = useState(false);
   const web = r.fuenteRequisitos ?? r.sitio;
   return (
     <li>
       <span className="puesto">{r.puesto}</span>
       <div className="quien">
-        <h3 tabIndex={-1}>{titulo(r)}{subtitulo(r) ? <span>{subtitulo(r)}</span> : null}</h3>
+        <h3 tabIndex={-1}>{titulo(r)}{subtitulo(r) ? <> <span>{subtitulo(r)}</span></> : null}</h3>
         <p>{r.resumen}</p>
       </div>
-      <div className="cifra">
-        <strong>{criterio.formato(r.valor)}</strong>
-        <span className="escala" aria-hidden="true"><i style={{ left: `${escala(r.valor)}%` }} /></span>
-      </div>
+      <strong className="cifra">{criterio.formato(r.valor)}</strong>
       <label className="elegir">
         <input type="checkbox" checked={elegida} disabled={!elegida && llena} onChange={() => alternar(r.id)} />
         Comparar<span className="oculto"> {nombreCompleto(r)}</span>
@@ -87,12 +82,8 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
   const { orden, tipo, entidad, comparar } = vista;
 
   const criterio = producto.criterios.find((c) => c.id === orden)!;
-  const { lista, mejor, mediana, aparte } = useMemo(() => clasificar(producto.calcular(datos, consulta), criterio), [producto, datos, consulta, criterio]);
+  const { lista, aparte } = useMemo(() => clasificar(producto.calcular(datos, consulta), criterio), [producto, datos, consulta, criterio]);
   const emisores = useMemo(() => [...new Set((datos.catalogo ? datos.entidades : []).map((e) => e.nombre))].sort((a, b) => a.localeCompare(b, "es")), [datos]);
-  // Unos pocos casos extremos no deben aplastar la escala de los demás.
-  const tope = lista.length ? lista[Math.floor((lista.length - 1) * 0.95)].valor : 0;
-  const escala = useMemo(() => (n: number) => (tope === mejor ? 0 : Math.min(Math.round(((n - mejor) / (tope - mejor)) * 1e4) / 100, 100)), [mejor, tope]);
-
   const { filas, visibles, aparteVisibles } = useMemo(() => {
     const pasa = (r: Resultado) =>
       (tipo === "todos" || r.tipo === tipo) && (entidad === "todas" || (r.entidad ?? r.nombre) === entidad) && (!texto || coincide(`${r.nombre} ${r.entidad ?? ""}`, texto));
@@ -119,7 +110,7 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
     cambiar((v) => ({ q: "", orden: producto.criterios[0].id, tipo: "todos", entidad: "todas", consulta: { ...v.consulta, franquicia: "todas" } }));
     buscador.current?.focus();
   };
-  const fila = { criterio, escala, elegidas: comparar, llena: comparar.length >= MAX_COMPARAR, alternar, unidad: producto.unidad };
+  const fila = { criterio, elegidas: comparar, llena: comparar.length >= MAX_COMPARAR, alternar, unidad: producto.unidad };
 
   return (
     <>
@@ -165,7 +156,6 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
       </div>
 
       <div className="hoja" id="contenido" tabIndex={-1}>
-        <Franja lista={lista} visibles={visibles} mediana={mediana} tope={tope} criterio={criterio} escala={escala} />
         <Aviso texto={`${cuantas(visibles.length)}.`} />
 
         <Grupo {...fila} nombre={`${criterio.nombre} (${filas.length})`} lista={filas} />
@@ -178,15 +168,14 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
         ) : null}
 
         {producto.aparte && aparteVisibles.length > 0 ? (
-          <section className="aparte">
-            <h2>{producto.aparte.titulo}</h2>
+          <details className="aparte">
+            <summary>{producto.aparte.titulo} ({aparteVisibles.length})</summary>
             <p>{producto.aparte.texto}</p>
             <ul>{aparteVisibles.map((r) => <li key={r.id}>{r.nombre}: {r.resumen}</li>)}</ul>
-          </section>
+          </details>
         ) : null}
 
         <p className="aclaracion">{producto.aviso(consulta)} {producto.aclaracion}</p>
-        <Copiar />
       </div>
 
       {comparados.length ? (
