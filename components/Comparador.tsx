@@ -3,7 +3,9 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { coincide } from "@/lib/formato";
 import { clasificar, FRANQUICIAS, PRODUCTOS } from "@/lib/productos";
+import { useIngresoGuardado } from "./usarIngreso";
 import Frase, { MONTO_MAX } from "./Frase";
+import { dijoIngreso } from "@/lib/requisitos";
 import type { Datos, Franquicia, ProductoId, Resultado, TipoEntidad } from "@/lib/tipos";
 
 const TIPOS: [TipoEntidad | "todos", string][] = [
@@ -25,7 +27,9 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
   const [busqueda, setBusqueda] = useState("");
   const [tandas, setTandas] = useState(1);
   const [elegidos, setElegidos] = useState<string[]>([]);
+  const [conSinDato, setConSinDato] = useState(false);
   const texto = useDeferredValue(busqueda);
+  const guardarIngreso = useIngresoGuardado(consulta, (d) => { if (id === "tarjetas") setConsulta((c) => ({ ...c, ...d })); });
 
   // El sitio es estático: la búsqueda que llega desde el inicio (?q=) solo se conoce en el navegador.
   useEffect(() => {
@@ -43,8 +47,10 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
   const { lista, mediana, aparte } = useMemo(
     () => clasificar(producto.calcular(datos, consulta), criterio), [producto, datos, consulta, criterio]);
 
+  const conIngreso = id === "tarjetas" && dijoIngreso(consulta.ingreso);
+  const admite = (r: Resultado) => !conIngreso || r.aparte || r.acceso === "si" || (conSinDato && r.acceso === "sin-dato");
   const pasa = (r: Resultado) =>
-    (tipo === "todos" || r.tipo === tipo) && (entidad === "todas" || (r.entidad ?? r.nombre) === entidad) && coincide(`${r.nombre} ${r.entidad ?? ""}`, texto);
+    admite(r) && (tipo === "todos" || r.tipo === tipo) && (entidad === "todas" || (r.entidad ?? r.nombre) === entidad) && coincide(`${r.nombre} ${r.entidad ?? ""}`, texto);
   const emisores = useMemo(() => [...new Set((datos.catalogo ? datos.entidades : []).map((e) => e.nombre))].sort((a, b) => a.localeCompare(b, "es")), [datos]);
   const visibles = lista.filter(pasa);
   const aparteVisibles = aparte.filter(pasa);
@@ -56,7 +62,7 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
 
   return (
     <>
-      <Frase producto={producto} consulta={consulta} cambiar={setConsulta} />
+      <Frase producto={producto} consulta={consulta} cambiar={(c) => { if (id === "tarjetas") guardarIngreso(c); setConsulta(c); }} />
 
       <div className="hoja">
         <label className="buscar">Buscar
@@ -95,6 +101,13 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
           </div>
         </details>
 
+        {conIngreso ? (
+          <div className="alcance">
+            <p>Tarjetas cuyo ingreso mínimo cumples: {lista.filter((r) => r.acceso === "si").length}. El banco decide tras estudiar tu perfil.</p>
+            <label><input type="checkbox" checked={conSinDato} onChange={(ev) => setConSinDato(ev.target.checked)} /> Mostrar también las {lista.filter((r) => r.acceso === "sin-dato").length} que no publican su ingreso mínimo</label>
+          </div>
+        ) : null}
+
         <p className="aclaracion">La mitad del mercado está por {criterio.gana === "menor" ? "encima" : "debajo"} de {criterio.formato(mediana)}. {producto.aclaracion}{consulta.franquicia !== "todas" ? " Este filtro deja por fuera las tarjetas cuya franquicia no publica el banco." : ""}</p>
 
         {comparados.length > 0 ? (
@@ -125,7 +138,7 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
                   <span className="puesto">{r.puesto}</span>
                   <div className="quien">
                     <h3>{r.nombre}</h3>
-                    <p>{r.entidad ? <><b>{r.entidad}</b><br /></> : null}{r.resumen}</p>
+                    <p>{r.entidad ? <><b>{r.entidad}</b><br /></> : null}{r.resumen}{r.acceso === "sin-dato" ? ". No publica su ingreso mínimo" : ""}</p>
                   </div>
                   <div className="cifra">
                     <strong>{criterio.formato(r.valor)}</strong>
@@ -142,6 +155,7 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
                       {r.detalles.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
                     </dl>
                     {r.fuente ? <a href={r.fuente}>Ver la tarifa en la página de la entidad</a> : null}
+                    {r.fuenteRequisitos ? <a href={r.fuenteRequisitos}>Ver los requisitos</a> : null}
                   </details>
                   {r.nota ? <p className="nota">{r.nota}</p> : null}
                 </li>
@@ -154,7 +168,7 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
         ) : (
           <div className="vacio">
             <p>Nada en el ranking coincide con estos filtros.</p>
-            <button type="button" onClick={() => { setBusqueda(""); setTipo("todos"); setEntidad("todas"); setConsulta((c) => ({ ...c, franquicia: "todas" })); }}>Quitar filtros</button>
+            <button type="button" onClick={() => { setBusqueda(""); setTipo("todos"); setEntidad("todas"); setConsulta((c) => ({ ...c, franquicia: "todas", ingreso: 0 })); guardarIngreso({ ...consulta, ingreso: 0 }); }}>Quitar filtros</button>
           </div>
         )}
 

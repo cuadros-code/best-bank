@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useDeferredValue, useMemo, useState } from "react";
 import { coincide } from "@/lib/formato";
 import { clasificar, ORDEN, PRODUCTOS, type Puesto } from "@/lib/productos";
+import { dijoIngreso } from "@/lib/requisitos";
 import type { Datos, ProductoId } from "@/lib/tipos";
 import Frase from "./Frase";
+import { useIngresoGuardado } from "./usarIngreso";
 
 const LADO = 1000, CENTRO = LADO / 2, HUECO = 105, BORDE = 470;
 const ANGULO = Math.PI * (3 - Math.sqrt(5)); // ángulo áureo: reparte los puntos como un girasol
@@ -25,14 +27,18 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
   const [busqueda, setBusqueda] = useState("");
   const [senalado, setSenalado] = useState<number | null>(null);
   const texto = useDeferredValue(busqueda.trim());
+  const guardarIngreso = useIngresoGuardado(consultas.tarjetas, (d) => setConsultas((t) => ({ ...t, tarjetas: { ...t.tarjetas, ...d } })));
 
   const producto = PRODUCTOS[id], consulta = consultas[id], criterio = producto.criterios[0];
   const { lista } = useMemo(() => clasificar(producto.calcular(datos[id], consulta), criterio), [producto, datos, id, consulta, criterio]);
   const puntos = useMemo(() => lista.map((r, i) => ({ r, ...ubicar(i, lista.length) })), [lista]);
 
-  const encaja = (r: Puesto) => !texto || coincide(`${r.nombre} ${r.entidad ?? ""}`, texto);
+  const conIngreso = id === "tarjetas" && dijoIngreso(consulta.ingreso);
+  const encaja = (r: Puesto) => (!conIngreso || r.acceso === "si") && (!texto || coincide(`${r.nombre} ${r.entidad ?? ""}`, texto));
   const hallados = lista.filter(encaja);
   const [primero, ...resto] = hallados.slice(0, 4);
+  const podio = new Set(hallados.slice(0, 3).map((r) => r.id));
+  const sinDato = conIngreso ? lista.filter((r) => r.acceso === "sin-dato").length : 0;
   const foco = senalado === null ? undefined : puntos[senalado];
   const destino = `/${id}/?${new URLSearchParams({ monto: String(consulta.monto), plazo: String(consulta.plazo), ...(texto ? { q: texto } : {}) })}`;
 
@@ -54,12 +60,12 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
       </div>
 
       <div className="mando">
-        <Frase producto={producto} consulta={consulta} cambiar={(c) => { setConsultas((t) => ({ ...t, [id]: c })); setSenalado(null); }} />
+        <Frase producto={producto} consulta={consulta} cambiar={(c) => { if (id === "tarjetas") guardarIngreso(c); setConsultas((t) => ({ ...t, [id]: c })); setSenalado(null); }} />
 
         <div className="respuesta" aria-live="polite">
           {primero ? (
             <>
-              <p>{texto ? `Lo mejor con “${texto}”, puesto ${primero.puesto} de ${lista.length}` : "Lo que más te conviene"}</p>
+              <p>{texto ? `Lo mejor con “${texto}”, puesto ${primero.puesto} de ${lista.length}` : conIngreso ? "Lo más barato que admite tu ingreso" : "Lo que más te conviene"}</p>
               <h2 style={{ "--largo": Math.max(...primero.nombre.split(/[\s-]/).map((p) => p.length)) } as React.CSSProperties}>{primero.nombre}{primero.entidad && !primero.entidad.includes(primero.nombre) ? <span>{primero.entidad}</span> : null}</h2>
               <p className="monto"><span>{producto.verbo}</span> {criterio.formato(primero.valor)}</p>
               {resto.length ? (
@@ -69,7 +75,10 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
               ) : null}
               <Link href={destino} className="boton">Ver {hallados.length === 1 ? "el detalle" : `las ${hallados.length} opciones`}</Link>
             </>
-          ) : <p>No hay nada con “{texto}”. Prueba con el nombre corto del banco.</p>}
+          ) : conIngreso
+            ? <p>{texto ? `Ninguna tarjeta con “${texto}” publica un ingreso mínimo que cumplas.` : "Ninguna tarjeta publica un ingreso mínimo tan bajo. La mayoría pide al menos un salario mínimo."}</p>
+            : <p>No hay nada con “{texto}”. Prueba con el nombre corto del banco.</p>}
+          {conIngreso ? <p className="alcance">Tarjetas cuyo ingreso mínimo cumples: {lista.filter((r) => r.acceso === "si").length}. Otras {sinDato} no publican su mínimo. El banco decide tras estudiar tu perfil.</p> : null}
         </div>
       </div>
 
@@ -78,10 +87,10 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
         <div className="mapa">
           <svg viewBox={`0 0 ${LADO} ${LADO}`} onPointerMove={senalar} onPointerDown={senalar} onPointerLeave={(ev) => { if (ev.pointerType === "mouse") setSenalado(null); }} aria-hidden="true">
             {foco ? <line x1={CENTRO} y1={CENTRO} x2={foco.x} y2={foco.y} /> : null}
-            {puntos.map((p, i) => {
+            {puntos.map((p) => {
               const dentro = encaja(p.r);
               return (
-                <g key={p.r.id} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} className={!dentro ? "fuera" : i < 3 && !texto ? "podio" : texto ? "hallado" : undefined}>
+                <g key={p.r.id} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} className={!dentro ? "fuera" : podio.has(p.r.id) && !texto ? "podio" : texto ? "hallado" : undefined}>
                   <circle r={dentro && texto ? Math.max(p.radio, 13) : p.radio} className={foco === p ? "foco" : undefined} />
                 </g>
               );

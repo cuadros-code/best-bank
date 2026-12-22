@@ -2,7 +2,8 @@
 
 import { numero, pesos } from "@/lib/formato";
 import type { Producto } from "@/lib/productos";
-import type { Consulta } from "@/lib/tipos";
+import { SITUACIONES } from "./usarIngreso";
+import type { Consulta, Situacion } from "@/lib/tipos";
 
 export const MONTO_MAX = 10_000_000_000;
 /** Paradas del deslizador: cifras redondas de $100.000 a $100 millones. */
@@ -37,6 +38,27 @@ export default function Frase({ producto, consulta, cambiar }: { producto: Produ
         className="palanca" type="range" min={0} max={PARADAS.length - 1} aria-label="Ajustar el monto" aria-valuetext={pesos(consulta.monto)}
         value={paradaCercana(consulta.monto)} onChange={(ev) => cambiar({ ...consulta, monto: PARADAS[Number(ev.target.value)] })}
       />
+      {producto.id === "tarjetas" ? (
+        <p className="frase ingreso">
+          Gano{" "}
+          <label className="hueco">
+            <span className="oculto">Tu ingreso mensual en pesos, opcional</span>
+            <span aria-hidden="true">$</span>
+            <input
+              inputMode="numeric" autoComplete="off" value={consulta.ingreso ? numero(consulta.ingreso) : ""} placeholder="¿cuánto?"
+              size={consulta.ingreso ? numero(consulta.ingreso).length : 8}
+              onChange={(ev) => cambiar({ ...consulta, ingreso: Math.min(Number(ev.target.value.replace(/\D/g, "")), MONTO_MAX) })}
+            />
+          </label>{" "}
+          al mes como{" "}
+          <label className="hueco">
+            <span className="oculto">Tu situación laboral</span>
+            <select value={consulta.situacion} onChange={(ev) => cambiar({ ...consulta, situacion: ev.target.value as Situacion })}>
+              {SITUACIONES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+            </select>
+          </label>
+        </p>
+      ) : null}
     </div>
   );
 }

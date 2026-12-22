@@ -1,5 +1,6 @@
 import { cuotaFija, interesCompra, mensual, rendimientoCdt } from "./finanzas";
 import { clave, fecha, numero, pesos, porcentaje } from "./formato";
+import { acceso, dijoIngreso, minimo, reglaDe } from "./requisitos";
 import type { Consulta, Datos, Entidad, EntidadCdt, EntidadLibre, EntidadTarjeta, Franquicia, ProductoId, Resultado } from "./tipos";
 
 /**
@@ -33,6 +34,7 @@ export type Producto = {
   calcular: (datos: Datos, c: Consulta) => Resultado[];
 };
 
+const SIN_INGRESO = { ingreso: 0, situacion: "empleado" } as const;
 const MIN_CREDITOS = 30;
 const base = ({ id, nombre, tipo }: Entidad) => ({ id, nombre, tipo });
 const puntos = (n: number) => `${porcentaje(n).replace(" %", "")} puntos`;
@@ -88,8 +90,8 @@ function calcularLibre(datos: Datos, { monto, plazo }: Consulta): Resultado[] {
   });
 }
 
-function calcularTarjetas(datos: Datos, { monto, plazo, franquicia }: Consulta): Resultado[] {
-  const catalogo = datos.catalogo!;
+function calcularTarjetas(datos: Datos, { monto, plazo, franquicia, ingreso, situacion }: Consulta): Resultado[] {
+  const catalogo = datos.catalogo!, requisitos = datos.requisitos!, smmlv = requisitos.smmlv.valor;
   const bancos = new Map(catalogo.bancos.map((b) => [b.id, b]));
   return (datos.entidades as EntidadTarjeta[]).flatMap((e) => {
     const banco = bancos.get(e.id);
@@ -97,12 +99,17 @@ function calcularTarjetas(datos: Datos, { monto, plazo, franquicia }: Consulta):
       const tasa = t.tasa ?? e.tasa;
       const interes = interesCompra(monto, tasa, plazo);
       const cuotas = t.cuota * Math.max(plazo - (t.gratis ?? 0), 0);
+      const regla = reglaDe(requisitos, e.id, t.nombre);
+      const min = minimo(regla, smmlv, "empleado"), minIndependiente = minimo(regla, smmlv, "independiente");
       const vigente = t.vigente ?? banco!.vigente;
       return {
         id: clave(`${e.id} ${t.nombre}`), nombre: t.nombre, entidad: e.nombre, tipo: e.tipo,
         valores: { costo: interes + cuotas, cuota: t.cuota, tasa },
-        resumen: `${t.cuota === 0 ? "Sin cuota de manejo" : `Cuota de manejo de ${rango(t.desde ?? t.cuota, t.cuota)}`}${t.gratis ? `, gratis ${t.gratis} meses` : ""}`,
+        resumen: `${t.cuota === 0 ? "Sin cuota de manejo" : `Cuota de manejo de ${rango(t.desde ?? t.cuota, t.cuota)}`}${t.gratis ? `, gratis ${t.gratis} meses` : ""}${regla?.solo ? `. Solo para ${regla.solo}` : ""}`,
         detalles: [
+          ["Ingreso mínimo", min === null ? "El banco no lo publica" : `${rango(min, regla!.hasta ?? min)}${regla!.general ? ", mínimo general del banco" : ""}`],
+          ...(minIndependiente !== min ? [["Ingreso mínimo si eres independiente", pesos(minIndependiente!)] as [string, string]] : []),
+          ...(regla?.otros ? [["Otros requisitos", regla.otros] as [string, string]] : []),
           ["Franquicia", t.franquicia ? FRANQUICIAS[t.franquicia] : "El banco no la publica"],
           ["Tasa máxima", `${porcentaje(tasa)} E.A.`],
           ["Intereses de la compra", pesos(interes)],
@@ -111,6 +118,8 @@ function calcularTarjetas(datos: Datos, { monto, plazo, franquicia }: Consulta):
           ["Tarifa", vigente ? `Vigente desde el ${fecha(vigente)}` : `Consultada el ${fecha(catalogo.revisado)}`],
         ],
         fuente: t.fuente ?? banco!.fuente,
+        fuenteRequisitos: regla?.fuente,
+        acceso: dijoIngreso(ingreso) ? acceso(regla, smmlv, ingreso, situacion) : undefined,
         nota: [
           t.condicion,
           datos.usura && tasa > datos.usura ? `La tasa reportada supera el tope legal de ese trimestre (${porcentaje(datos.usura)}). Confírmala con la entidad.` : "",
@@ -134,7 +143,7 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     verbo: "Ganas",
     titulo: "¿Qué CDT paga más?",
     frase: { antes: "Quiero invertir", medio: "en un CDT a" },
-    inicial: { monto: 5_000_000, plazo: 180, franquicia: "todas" },
+    inicial: { monto: 5_000_000, plazo: 180, franquicia: "todas", ...SIN_INGRESO },
     plazos: [[30, "30 días"], [45, "45 días"], [60, "60 días"], [90, "90 días"], [120, "120 días"], [180, "180 días"], [360, "360 días"], [540, "18 meses"]],
     criterios: [
       { id: "ganancia", nombre: "Mayor ganancia", gana: "mayor", formato: pesos, distancia: (n) => `${pesos(n)} menos` },
@@ -151,7 +160,7 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     verbo: "Te cuesta",
     titulo: "¿Qué tarjeta de crédito cuesta menos?",
     frase: { antes: "Quiero comprar", medio: "con tarjeta de crédito a" },
-    inicial: { monto: 1_000_000, plazo: 12, franquicia: "todas" },
+    inicial: { monto: 1_000_000, plazo: 12, franquicia: "todas", ...SIN_INGRESO },
     plazos: [[1, "1 cuota"], [3, "3 cuotas"], [6, "6 cuotas"], [12, "12 cuotas"], [24, "24 cuotas"], [36, "36 cuotas"]],
     criterios: [
       { id: "costo", nombre: "Menor costo total", gana: "menor", formato: pesos, distancia: masPesos },
@@ -170,7 +179,7 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     verbo: "Pagas al mes",
     titulo: "¿Qué préstamo de libre inversión cobra menos?",
     frase: { antes: "Necesito", medio: "prestados para pagar en" },
-    inicial: { monto: 10_000_000, plazo: 36, franquicia: "todas" },
+    inicial: { monto: 10_000_000, plazo: 36, franquicia: "todas", ...SIN_INGRESO },
     plazos: [[12, "12 meses"], [24, "24 meses"], [36, "36 meses"], [48, "48 meses"], [60, "60 meses"], [72, "72 meses"], [84, "84 meses"], [120, "120 meses"]],
     criterios: [
       { id: "cuota", nombre: "Cuota mensual más baja", gana: "menor", formato: pesos, distancia: masPesos },

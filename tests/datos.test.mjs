@@ -5,6 +5,7 @@ import { strToU8, zipSync } from "fflate";
 import { transformarCdt, transformarLibre, transformarTarjetas, validar } from "../scripts/lib/transformar.mjs";
 import { comparar, enlacesTarifarios, montos, textoDeHtml } from "../scripts/lib/vigilar.mjs";
 import { clave, coincide } from "../lib/formato.ts";
+import { acceso, minimo, reglaDe, reglasHuerfanas } from "../lib/requisitos.ts";
 import { cuotaFija, interesCompra, rendimientoCdt } from "../lib/finanzas.ts";
 
 const cdt = (o) => ({ tipoentidad: "1", codigoentidad: "7", nombreentidad: "Bancolombia", subcuenta: "110", descripcion: "A 180 DIAS", tasa: "10", monto: "100", ...o });
@@ -128,4 +129,32 @@ test("vigilar distingue cuota cambiada, otra cifra distinta y nada nuevo", () =>
 
 test("vigilar encuentra tarifarios enlazados", () => {
   assert.deepEqual(enlacesTarifarios('<a href="/d/Tarifas-2027.pdf?x=1"> <a href="/d/reglamento.pdf">', "https://banco.co/p"), ["https://banco.co/d/Tarifas-2027.pdf"]);
+});
+
+test("Requisitos: cada regla apunta a tarjetas que existen y trae su fuente", () => {
+  const leer = (f) => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url), "utf8"));
+  const requisitos = leer("requisitos-tarjetas"), catalogo = leer("tarjetas-catalogo");
+  assert.deepEqual(reglasHuerfanas(requisitos, catalogo), []);
+  const nombradas = requisitos.reglas.flatMap((r) => (r.tarjetas === "todas" ? [] : r.tarjetas.map((t) => `${r.banco} ${t}`)));
+  assert.equal(new Set(nombradas).size, nombradas.length);
+  for (const r of requisitos.reglas) {
+    assert.match(r.fuente, /^https:/);
+    assert.ok(!(r.salarios && r.pesos) && (r.salarios || r.pesos || r.solo), JSON.stringify(r));
+  }
+});
+
+test("Requisitos: compara el ingreso según la situación y no adivina lo que falta", () => {
+  const caja = { salarios: 1, independiente: 3 }, posible = { pesos: 1000, hasta: 1500, situacion: "pensionado" };
+  assert.equal(minimo(caja, 1000, "independiente"), 3000);
+  assert.equal(minimo({ pesos: 1000, independiente: 2000 }, 9, "independiente"), 2000);
+  assert.equal(acceso(caja, 1000, 1000, "empleado"), "si");
+  assert.equal(acceso(caja, 1000, 2999, "independiente"), "no");
+  assert.equal(acceso(posible, 1, 1200, "pensionado"), "si");
+  assert.equal(acceso(posible, 1, 1501, "pensionado"), "no");
+  assert.equal(acceso(posible, 1, 1200, "empleado"), "no");
+  assert.equal(acceso(undefined, 1000, 9e9, "empleado"), "sin-dato");
+  assert.equal(acceso({ solo: "asociados" }, 1000, 9e9, "empleado"), "sin-dato");
+  const reglas = [{ banco: "a", tarjetas: "todas", salarios: 1 }, { banco: "a", tarjetas: ["Oro"], salarios: 2 }];
+  assert.equal(reglaDe({ reglas }, "a", "Oro").salarios, 2);
+  assert.equal(reglaDe({ reglas }, "a", "Azul").salarios, 1);
 });

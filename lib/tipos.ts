@@ -36,10 +36,33 @@ export type Catalogo = {
   revisado: string;
   bancos: { id: string; fuente: string; /** Página donde el banco enlaza sus tarifarios. */ indice?: string; vigente?: string; faltan?: string; tarjetas: Tarjeta[] }[];
 };
+export type Situacion = "empleado" | "independiente" | "pensionado";
+/** Si el ingreso alcanza para la tarjeta, según lo que publica el banco. */
+export type Acceso = "si" | "no" | "sin-dato";
+/** Requisitos publicados por el banco. El mínimo va en salarios mínimos o en pesos, como lo publique. */
+export type Regla = {
+  banco: string;
+  tarjetas: string[] | "todas";
+  /** El banco publica un mínimo común, no el de cada tarjeta. */
+  general?: boolean;
+  salarios?: number;
+  pesos?: number;
+  /** Mínimo para independientes, en la misma unidad. */
+  independiente?: number;
+  /** Ingreso máximo, en pesos. */
+  hasta?: number;
+  /** Si solo la da a personas en esa situación. */
+  situacion?: Situacion;
+  /** A quién se limita, p. ej. "asociados a la cooperativa". */
+  solo?: string;
+  otros?: string;
+  fuente: string;
+};
+export type Requisitos = { revisado: string; smmlv: { valor: number; anio: number }; reglas: Regla[] };
 export type Entidad = EntidadCdt | EntidadLibre | EntidadTarjeta;
-export type Datos<E = Entidad> = { corte: string; desde?: string; fuente: string; usura?: number | null; entidades: E[]; catalogo?: Catalogo };
+export type Datos<E = Entidad> = { corte: string; desde?: string; fuente: string; usura?: number | null; entidades: E[]; catalogo?: Catalogo; requisitos?: Requisitos };
 
-export type Consulta = { monto: number; plazo: number; franquicia: Franquicia | "todas" };
+export type Consulta = { monto: number; plazo: number; franquicia: Franquicia | "todas"; /** Ingreso mensual; 0 si no se ha dicho. */ ingreso: number; situacion: Situacion };
 
 export type Resultado = Base & {
   /** Banco emisor, cuando el producto es una tarjeta. */
@@ -49,6 +72,10 @@ export type Resultado = Base & {
   resumen: string;
   detalles: [string, string][];
   fuente?: string;
+  /** Página donde el banco publica los requisitos. */
+  fuenteRequisitos?: string;
+  /** Solo cuando se dijo el ingreso. */
+  acceso?: Acceso;
   nota?: string;
   /** Sin datos suficientes para competir: se muestra fuera del ranking. */
   aparte?: boolean;

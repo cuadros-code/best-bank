@@ -17,6 +17,8 @@ npm run build   # sitio estático en out/
 - `lib/productos.ts`: productos, fórmulas y criterios de orden. Para sumar un criterio, agrégalo a `criterios` y calcula su cifra en `valores`.
 - `.github/workflows/datos.yml`: actualización automática de lunes a sábado.
 
+- `data/requisitos-tarjetas.json`: ingreso mínimo y otros requisitos, con la página del banco que los publica. También se revisa a mano. Si un banco no publica su mínimo, no se agrega nada. `smmlv` cambia cada enero.
+
 ## Revisar las cuotas de manejo
 
 1. `npm run vigilar` compara cada tarifario con el catálogo, con la última referencia (`data/tarifarios-referencia.json`) y con los enlaces de la página de tarifas del banco. Para un solo banco: `npm run vigilar -- bbva`.

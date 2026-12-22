@@ -33,7 +33,8 @@ async function enTandas(lista, n, hacer) {
 }
 
 async function principal() {
-  const [catalogo, sfc, referencia] = await Promise.all([
+  const [requisitos, catalogo, sfc, referencia] = await Promise.all([
+    leerJson(new URL("requisitos-tarjetas.json", DATA)),
     leerJson(new URL("tarjetas-catalogo.json", DATA)), leerJson(new URL("tarjetas.json", DATA)),
     leerJson(REFERENCIA).catch((e) => { if (e.code === "ENOENT") return { montos: {}, enlaces: {} }; throw e; }),
   ]);
@@ -45,6 +46,9 @@ async function principal() {
 
   const novedades = [], porRevisar = [], sinLeer = new Map(), iguales = new Set();
   const noLeida = (id, url, motivo) => sinLeer.set(id, [...(sinLeer.get(id) ?? []), { url, motivo }]);
+
+  if (Number(hoy.slice(0, 4)) > requisitos.smmlv.anio)
+    novedades.push(`**Salario mínimo**: data/requisitos-tarjetas.json usa el de ${requisitos.smmlv.anio} (${pesos(requisitos.smmlv.valor)}). Actualízalo, junto con los mínimos que los bancos publican en pesos.`);
 
   const fuentes = new Map();
   for (const b of bancos) for (const t of b.tarjetas) {
