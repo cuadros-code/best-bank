@@ -8,8 +8,8 @@ import { clave, coincide } from "../lib/formato.ts";
 import { minimo, reglaDe, reglasHuerfanas } from "../lib/requisitos.ts";
 import { anillos, redonda, trazar } from "../lib/mapa.ts";
 import { escribir, leer, productoDe, vistaInicial } from "../lib/enlace.ts";
-import { clasificar, PRODUCTOS } from "../lib/productos.ts";
-import { cuotaFija, interesCompra, rendimientoCdt } from "../lib/finanzas.ts";
+import { clasificar, mesesAntes, PRODUCTOS } from "../lib/productos.ts";
+import { cuotaFija, interesCompra, mensual, rendimientoCdt } from "../lib/finanzas.ts";
 
 const cdt = (o) => ({ tipoentidad: "1", codigoentidad: "7", nombreentidad: "Bancolombia", subcuenta: "110", fechacorte: "2026-12-18", descripcion: "A 180 DIAS", tasa: "10", monto: "100", ...o });
 
@@ -198,11 +198,39 @@ test("La dirección conserva la vista e ignora valores inventados", () => {
 
 test("A una cuota no hay costos falsos de cero ni gana una tarjeta restringida", () => {
   const abrir = (f) => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url), "utf8"));
-  const datos = { ...abrir("tarjetas"), catalogo: abrir("tarjetas-catalogo"), requisitos: abrir("requisitos-tarjetas"), sitios: abrir("sitios") };
+  const datos = { ...abrir("tarjetas"), hoy: "2026-12-24", catalogo: abrir("tarjetas-catalogo"), requisitos: abrir("requisitos-tarjetas"), sitios: abrir("sitios") };
   const p = PRODUCTOS.tarjetas, { lista } = clasificar(p.calcular(datos, { ...p.inicial, plazo: 1 }), p.criterios[0]);
   const de = (nombre) => lista.find((r) => r.nombre === nombre);
   assert.ok(de("American Express Libre").valor > 15000);
   assert.ok(de("Mastercard Ideal").valor > 15000);
   assert.equal(lista[0].solo, undefined);
   assert.match(lista[0].motivo, /Suponemos/);
+});
+
+test("Una cuota de manejo anunciada se cobra desde su fecha, no antes ni después", () => {
+  assert.deepEqual([["2026-12-24", "2027-01-01"], ["2026-10-15", "2027-01-20"], ["2026-10-15", "2027-01-15"], ["2027-02-01", "2027-01-01"]].map(([a, b]) => mesesAntes(a, b)), [0, 3, 2, 0]);
+  const abrir = (f) => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url), "utf8"));
+  const p = PRODUCTOS.tarjetas, base = { ...abrir("tarjetas"), requisitos: { ...abrir("requisitos-tarjetas"), reglas: [] }, sitios: {} };
+  base.entidades = base.entidades.slice(0, 1);
+  const tarjeta = { nombre: "X", franquicia: "visa", cuota: 100, proxima: { cuota: 200, desde: "2027-01-20" } };
+  const con = (hoy, extra = {}) => p.calcular({ ...base, hoy, catalogo: { revisado: hoy, bancos: [{ id: base.entidades[0].id, fuente: "", tarjetas: [{ ...tarjeta, ...extra }] }] } }, { ...p.inicial, plazo: 1 })[0];
+  const doce = (hoy, extra) => p.calcular({ ...base, hoy, catalogo: { revisado: hoy, bancos: [{ id: base.entidades[0].id, fuente: "", tarjetas: [{ ...tarjeta, ...extra }] }] } }, p.inicial)[0];
+  const intereses = doce("2026-10-15", { cuota: 0, proxima: undefined }).valores.costo;
+  assert.equal(Math.round(doce("2026-10-15").valores.costo - intereses), 3 * 100 + 9 * 200);
+  assert.equal(Math.round(doce("2026-10-15", { gratis: 2 }).valores.costo - intereses), 100 + 9 * 200);
+  assert.equal(Math.round(doce("2027-02-01").valores.costo - intereses), 12 * 200);
+  assert.equal(con("2027-02-01").valores.cuota, 200);
+});
+
+test("Toda tarjeta dice cuánto cobra de manejo, también las gratis por un tiempo", () => {
+  const abrir = (f) => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url), "utf8"));
+  const datos = { ...abrir("tarjetas"), hoy: "2026-12-24", catalogo: abrir("tarjetas-catalogo"), requisitos: abrir("requisitos-tarjetas"), sitios: abrir("sitios") };
+  const p = PRODUCTOS.tarjetas, { lista } = clasificar(p.calcular(datos, p.inicial), p.criterios[0]);
+  const manejo = lista.map((r) => new Map(r.detalles()).get("Cuota de manejo"));
+  for (const m of manejo) assert.match(m, /^(No cobra|(Gratis \d+ meses; luego )?\$[\d.]+( a \$[\d.]+)? al mes(; \$[\d.]+ desde el .+)?)$/);
+  assert.ok(manejo.some((m) => m.startsWith("Gratis")) && manejo.some((m) => m.includes("desde el")));
+});
+
+test("la tasa al mes, acumulada doce veces, da la tasa al año", () => {
+  for (const ea of [9.5, 12.83, 26.52]) assert.ok(Math.abs(((1 + mensual(ea)) ** 12 - 1) * 100 - ea) < 1e-9);
 });

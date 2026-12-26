@@ -11,7 +11,7 @@ const paradaCercana = (monto: number) =>
   PARADAS.reduce((mejor, p, i) => (Math.abs(p - monto) < Math.abs(PARADAS[mejor] - monto) ? i : mejor), 0);
 
 /** La consulta como una frase que se edita. */
-export default function Frase({ producto, consulta, cambiar }: { producto: Producto; consulta: Consulta; cambiar: (c: Consulta) => void }) {
+export default function Frase({ producto, consulta, cambiar, palanca }: { palanca?: boolean; producto: Producto; consulta: Consulta; cambiar: (c: Consulta) => void }) {
   return (
     <div className="consulta">
       <p className="frase">
@@ -29,10 +29,11 @@ export default function Frase({ producto, consulta, cambiar }: { producto: Produ
           </select>
         </label>
       </p>
-      <input
+      {palanca ? <input
         className="palanca" type="range" min={0} max={PARADAS.length - 1} aria-label="Ajustar el monto" aria-valuetext={pesos(consulta.monto)}
         value={paradaCercana(consulta.monto)} onChange={(ev) => cambiar({ ...consulta, monto: PARADAS[Number(ev.target.value)] })}
-      />
+      /> : null}
+      {producto.definicion ? <p className="ayuda">{producto.definicion}</p> : null}
     </div>
   );
 }

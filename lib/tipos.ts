@@ -51,8 +51,6 @@ export type Regla = {
   independiente?: number;
   /** Ingreso máximo, en pesos. */
   hasta?: number;
-  /** Si solo la da a personas en esa situación. */
-  situacion?: Situacion;
   /** A quién se limita, p. ej. "asociados a la cooperativa". */
   solo?: string;
   otros?: string;
@@ -60,15 +58,18 @@ export type Regla = {
 };
 export type Requisitos = { revisado: string; smmlv: { valor: number; anio: number }; reglas: Regla[] };
 export type Entidad = EntidadCdt | EntidadLibre | EntidadTarjeta;
-export type Datos<E = Entidad> = { corte: string; desde?: string; fuente: string; usura?: number | null; entidades: E[]; catalogo?: Catalogo; requisitos?: Requisitos; /** Página oficial de cada entidad, por id. */ sitios: Record<string, string> };
+export type Datos<E = Entidad> = { /** Día de los datos más recientes: decide qué tarifa anunciada ya rige. */ hoy: string; corte: string; desde?: string; fuente: string; usura?: number | null; entidades: E[]; catalogo?: Catalogo; requisitos?: Requisitos; /** Página oficial de cada entidad, por id. */ sitios: Record<string, string> };
 
 export type Consulta = { monto: number; plazo: number; franquicia: Franquicia | "todas" };
 
 export type Resultado = Base & {
   /** Banco emisor, cuando el producto es una tarjeta. */
   entidad?: string;
+  franquicia?: Franquicia;
   /** Cifras por las que se puede ordenar; las claves son los id de los criterios. */
   valores: Record<string, number>;
+  /** Tasa efectiva anual, en porcentaje. */
+  tasa?: number;
   resumen: string;
   /** Cuánto cambia la cifra principal con un punto de tasa: por debajo de eso, dos opciones casi empatan. */
   margen?: number;

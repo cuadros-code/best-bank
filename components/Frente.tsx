@@ -24,7 +24,7 @@ export default function Frente({ opciones, producto, criterio, aviso, cerrar, qu
   const distintas = filas.filter((f) => new Set(f.valores).size > 1), iguales = filas.filter((f) => new Set(f.valores).size === 1);
 
   return (
-    <dialog className="frente" ref={dialogo} onClose={cerrar} aria-labelledby="frente-titulo" style={{ "--n": orden.length } as React.CSSProperties}>
+    <dialog className="frente" data-n={orden.length} ref={dialogo} onClose={cerrar} aria-labelledby="frente-titulo" style={{ "--n": orden.length } as React.CSSProperties}>
       <div className="frente-barra">
         <h2 id="frente-titulo">Frente a frente</h2>
         <button ref={salida} type="button" className="boton hueca" onClick={() => dialogo.current?.close()}>Cerrar</button>
@@ -39,9 +39,10 @@ export default function Frente({ opciones, producto, criterio, aviso, cerrar, qu
         ))}
       </div>
       <p className="ayuda">{criterio === producto.criterios[0] ? producto.cifra : criterio.nombre}. {aviso}</p>
+      {orden.filter((r) => r.solo || r.nota).map((r) => <p key={r.id} className="ayuda ojo"><b>{nombreCompleto(r)}.</b> {r.solo ? `Solo para ${r.solo}. ` : ""}{r.nota}</p>)}
       <dl>
         {distintas.map(({ k, valores }) => (
-          <div key={k}><dt>{k}</dt><div className="columnas">{valores.map((v, i) => <dd key={orden[i].id}><span className="oculto de-quien">{nombreCompleto(orden[i])}: </span>{v}</dd>)}</div></div>
+          <div key={k} className="columnas"><dt>{k}</dt>{valores.map((v, i) => <dd key={orden[i].id}><span className="oculto de-quien">{nombreCompleto(orden[i])}: </span>{v}</dd>)}</div>
         ))}
       </dl>
       {iguales.length ? <p className="iguales">Igual en todas. {iguales.map(({ k, valores }) => `${k}: ${valores[0].replace(/\.$/, "")}.`).join(" ")}</p> : null}

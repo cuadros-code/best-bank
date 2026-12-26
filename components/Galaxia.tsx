@@ -4,45 +4,48 @@ import Link from "next/link";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { escribir } from "@/lib/enlace";
 import { coincide, pesos } from "@/lib/formato";
-import { CENTRO, LADO, anillos, trazar } from "@/lib/mapa";
+import { anillos, trazar } from "@/lib/mapa";
 import { clasificar, nombreCompleto, ORDEN, PRODUCTOS, subtitulo, titulo, type Puesto } from "@/lib/productos";
 import type { Datos, ProductoId } from "@/lib/tipos";
 import Aviso from "./Aviso";
+import Contador from "./Contador";
+import Escena, { type Pieza } from "./Escena";
 import Frase from "./Frase";
+import Tasas from "./Tasas";
 import { useVista } from "./usarVista";
 
-const NECESIDAD: Record<ProductoId, string> = { cdt: "Un CDT", tarjetas: "Una tarjeta", "libre-inversion": "Un préstamo" };
+const NECESIDAD: Record<ProductoId, string> = { cdt: "CDT", tarjetas: "Tarjeta", "libre-inversion": "Préstamo" };
 const HALLADOS = 5;
 
 export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> }) {
   const { id, elegir, vista, cambiar } = useVista();
-  const [senalado, setSenalado] = useState<string | null>(null);
+  const [senalado, setSenalado] = useState<{ id: string; x: number; y: number } | null>(null);
   const [abierta, setAbierta] = useState(false); // la lista de la búsqueda
-  const [tocado, setTocado] = useState(false); // la ficha se abrió desde el mapa
   const ficha = useRef<HTMLElement>(null), buscador = useRef<HTMLInputElement>(null);
   const consulta = useDeferredValue(vista.consulta), texto = useDeferredValue(vista.q.trim());
 
   const producto = PRODUCTOS[id], criterio = producto.criterios[0];
-  const { lista } = useMemo(() => clasificar(producto.calcular(datos[id], consulta), criterio), [producto, datos, id, consulta, criterio]);
+  const { lista } = useMemo(() => clasificar(consulta.monto ? producto.calcular(datos[id], consulta) : [], criterio), [producto, datos, id, consulta, criterio]);
   const { puntos, cortes, radios } = useMemo(() => {
     const cortes = anillos(lista), t = trazar(lista.length, cortes);
     return { cortes, radios: t.radios, puntos: lista.map((r, i) => ({ r, ...t.puntos[i] })) };
   }, [lista]);
 
-  const hallados = texto ? lista.filter((r) => coincide(`${r.nombre} ${r.entidad ?? ""}`, texto)) : [];
-  const vivos = new Set((texto ? hallados : lista).map((r) => r.id));
+  const hallados = useMemo(() => (texto ? lista.filter((r) => coincide(`${r.nombre} ${r.entidad ?? ""}`, texto)) : []), [lista, texto]);
+  const piezas = useMemo(() => {
+    const vivos = new Set(hallados.map((r) => r.id));
+    return puntos.map(({ r, ...p }, i): Pieza => ({ id: r.id, ...p, brillo: texto ? (vivos.has(r.id) ? 2 : 0) : i < 3 ? 2 : 1 }));
+  }, [puntos, hallados, texto]);
   const mejor = lista[0];
   const elegida = lista.find((r) => r.id === vista.ver);
   const actual = elegida ?? mejor;
-  const podio = new Set(lista.slice(0, 3).map((r) => r.id));
-  const foco = puntos.find((p) => p.r.id === senalado);
-  const marcado = elegida ? puntos.find((p) => p.r === elegida) : undefined;
+  const foco = senalado && lista.find((r) => r.id === senalado.id);
   const margen = mejor?.margen ?? 0;
   const vecinas = mejor ? lista.filter((r) => r !== mejor && Math.abs(r.valor - mejor.valor) <= margen) : [];
   const cerca = vecinas.length, lejos = cerca ? Math.abs(vecinas[cerca - 1].valor - mejor.valor) : 0;
   const lugar = actual ? lista.indexOf(actual) : -1;
 
-  const ver = (r: string) => { cambiar({ ver: r === mejor?.id ? "" : r }); setSenalado(null); setAbierta(false); setTocado(false); };
+  const ver = (r: string) => { cambiar({ ver: r === mejor?.id ? "" : r }); setSenalado(null); setAbierta(false); };
   const llevar = (r: string) => { ver(r); ficha.current?.focus({ preventScroll: true }); ficha.current?.scrollIntoView({ block: "nearest" }); };
 
   useEffect(() => {
@@ -51,17 +54,6 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
     addEventListener("keydown", cerrar);
     return () => removeEventListener("keydown", cerrar);
   }, [senalado]);
-
-  const cercano = (ev: React.MouseEvent<SVGSVGElement>) => {
-    const caja = ev.currentTarget.getBoundingClientRect();
-    const x = ((ev.clientX - caja.left) / caja.width) * LADO, y = ((ev.clientY - caja.top) / caja.height) * LADO;
-    let cual: string | null = null, menor = 45;
-    for (const p of puntos) {
-      const d = Math.hypot(p.x - x, p.y - y) - p.radio;
-      if (d < menor && vivos.has(p.r.id)) { menor = d; cual = p.r.id; }
-    }
-    return cual;
-  };
 
   const veredicto = (r: Puesto) => {
     if (!mejor || r === mejor) {
@@ -86,15 +78,17 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
           {ORDEN.map((p) => <button key={p} type="button" aria-pressed={p === id} onClick={() => { elegir(p); setSenalado(null); }}>{NECESIDAD[p]}</button>)}
         </div>
         <a className="atajo" href="#buscar">{id === "tarjetas" ? "¿Ya tienes una? Búscala" : "Buscar en el mapa"}</a>
-        <Frase producto={producto} consulta={vista.consulta} cambiar={(c) => cambiar({ consulta: c })} />
+        <Frase producto={producto} consulta={vista.consulta} cambiar={(c) => cambiar({ consulta: c })} palanca />
 
         <section className="ficha" ref={ficha} tabIndex={-1} aria-label="Resultado">
           {actual ? (
             <>
               <p className="lugar">{elegida && elegida !== mejor ? `Puesto ${elegida.puesto} de ${lista.length}` : producto.mejor}</p>
-              <h2>{titulo(actual)}{subtitulo(actual) ? <span>{subtitulo(actual)}</span> : null}</h2>
-              <p className="monto"><span>{producto.cifra}</span>{criterio.formato(actual.valor)}</p>
-              <p className="motivo">{actual.motivo} {veredicto(actual)}</p>
+              <h2>{titulo(actual)}{subtitulo(actual) ? <> <span>{subtitulo(actual)}</span></> : null}</h2>
+              <p className="monto"><span>{producto.cifra}</span><b><Contador valor={actual.valor} formato={criterio.formato} /></b></p>
+              {actual.tasa !== undefined ? <Tasas nombre={producto.tasa} ea={actual.tasa} /> : null}
+              <p className="motivo">{actual.motivo}</p>
+              {veredicto(actual) ? <p className="motivo">{veredicto(actual)}</p> : null}
               {actual.solo ? <p className="motivo"><b>Solo para {actual.solo}.</b></p> : null}
               {actual.nota ? <p className="motivo">{actual.nota}</p> : null}
               <div className="acciones">
@@ -113,7 +107,7 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
                 {otra ? <button type="button" onClick={() => llevar(mejor.id)}>Volver a la primera</button> : null}
               </div>
             </>
-          ) : null}
+          ) : <p className="lugar">Escribe un monto para ver el resultado.</p>}
         </section>
         <Aviso texto={actual ? `${nombreCompleto(actual)}: ${producto.cifra.toLowerCase()}, ${criterio.formato(actual.valor)}.` : ""} />
       </div>
@@ -126,7 +120,7 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
         >
           <label htmlFor="buscar">{id === "tarjetas" ? "¿Ya tienes una? Búscala y compárala" : "Busca tu entidad y compárala"}</label>
           <input ref={buscador} id="buscar" type="search" onFocus={() => setAbierta(true)} autoComplete="off" placeholder={id === "tarjetas" ? "Visa Oro Bancolombia" : "Bancolombia"} value={vista.q} onChange={(e) => { cambiar({ q: e.target.value }); setSenalado(null); setAbierta(true); }} />
-          {texto && abierta ? (
+          {texto && abierta && lista.length ? (
             hallados.length ? (
               <ul className="hallados">
                 {hallados.slice(0, HALLADOS).map((r) => (
@@ -139,35 +133,27 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
             )
           ) : null}
         </search>
+        <Aviso texto={!texto || !abierta ? "" : hallados.length ? `${hallados.length} ${hallados.length === 1 ? "resultado" : "resultados"}.` : "Nada coincide con la búsqueda."} />
 
-        <p className="leyenda" id="leyenda">{producto.mapa}</p>
-        <div className="mapa">
-          <svg
-            viewBox={`0 0 ${LADO} ${LADO}`} role="img" aria-labelledby="leyenda" aria-describedby="mapa-texto" data-senala={foco ? "" : undefined}
-            onPointerMove={(ev) => { if (ev.pointerType === "mouse") setSenalado(cercano(ev)); }} onPointerLeave={() => setSenalado(null)}
-            onClick={(ev) => { const c = cercano(ev); if (c) { ver(c); setTocado(true); } }}
-          >
-            {radios.map((r, k) => <circle key={k} className="anillo" cx={CENTRO} cy={CENTRO} r={r} />)}
-            {marcado ? <line x1={CENTRO} y1={CENTRO} x2={marcado.x} y2={marcado.y} /> : null}
-            {puntos.map((p) => (
-              <g key={p.r.id} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} className={!vivos.has(p.r.id) ? "fuera" : texto || podio.has(p.r.id) ? "podio" : undefined}>
-                <circle r={texto && vivos.has(p.r.id) ? Math.max(p.radio, 13) : p.radio} className={p === foco || p === marcado ? "foco" : undefined} />
-              </g>
-            ))}
-            {radios.map((r, k) => <text key={k} className="tope" x={CENTRO} y={CENTRO - r}>{producto.signo}{pesos(cortes[k].tope)}</text>)}
-            <circle className="tu" cx={CENTRO} cy={CENTRO} r="74" />
-            <text x={CENTRO} y={CENTRO}>Tú</text>
-          </svg>
+        <div className="escenario">
+          <Escena id={id} piezas={piezas} cortes={cortes} radios={radios} signo={producto.signo} elegida={otra ? elegida.id : undefined} senalar={setSenalado} elegir={ver} />
+          {actual ? (
+            <div className="objeto" data-forma={id} aria-hidden="true">
+              <div key={actual.id} className="cara">
+                <span>N.º {actual.puesto}</span>
+                <b>{titulo(actual)}</b>
+                {subtitulo(actual) ? <span>{subtitulo(actual)}</span> : null}
+              </div>
+            </div>
+          ) : null}
           {foco ? (
-            <p className="rotulo" data-lado={foco.x > 500 ? "izquierda" : undefined} style={{ left: `${foco.x / 10}%`, top: `${foco.y / 10}%` }}>
-              <b>{titulo(foco.r)}</b>{subtitulo(foco.r) ? <span>{subtitulo(foco.r)}</span> : null}
-              <span>{criterio.formato(foco.r.valor)}</span>
+            <p className="rotulo" aria-hidden="true" data-lado={senalado.x > 0.5 ? "izquierda" : undefined} style={{ left: `${senalado.x * 100}%`, top: `${senalado.y * 100}%` }}>
+              <b>{titulo(foco)}</b>{subtitulo(foco) ? <span>{subtitulo(foco)}</span> : null}
+              <span>{criterio.formato(foco.valor)}</span>
             </p>
           ) : null}
+          <p className="leyenda">{producto.mapa}</p>
         </div>
-        {marcado && tocado ? (
-          <p className="tocado"><span><b>{titulo(marcado.r)}</b>{subtitulo(marcado.r) ? `, ${subtitulo(marcado.r)}` : ""}<br />{criterio.formato(marcado.r.valor)}</span><button type="button" className="boton" onClick={() => llevar(marcado.r.id)}>Ver</button></p>
-        ) : null}
         <p className="oculto" id="mapa-texto">{lista.length} opciones ordenadas de mejor a peor. {cortes.map((c) => `${c.dentro} están a menos de ${pesos(c.tope)} de la primera.`).join(" ")} Usa Anterior y Siguiente para recorrerlas, o abre la lista completa.</p>
       </div>
     </main>

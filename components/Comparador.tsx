@@ -9,6 +9,7 @@ import type { Datos, Franquicia, ProductoId, Resultado, TipoEntidad } from "@/li
 import Aviso from "./Aviso";
 import Frase from "./Frase";
 import Frente from "./Frente";
+import Tasas from "./Tasas";
 import { useVista } from "./usarVista";
 
 const TIPOS: [TipoEntidad | "todos", string][] = [
@@ -19,7 +20,7 @@ const NOMBRE_TIPO: Record<TipoEntidad, string> = {
 };
 const POR_TANDA = 25;
 
-const Fila = memo(function Fila({ r, criterio, elegida, llena, alternar }: { r: Puesto; criterio: Criterio; elegida: boolean; llena: boolean; alternar: (id: string) => void }) {
+const Fila = memo(function Fila({ r, criterio, nombreTasa, elegida, llena, alternar }: { r: Puesto; criterio: Criterio; nombreTasa: string; elegida: boolean; llena: boolean; alternar: (id: string) => void }) {
   const [abierta, setAbierta] = useState(false);
   const web = r.fuenteRequisitos ?? r.sitio;
   return (
@@ -27,7 +28,8 @@ const Fila = memo(function Fila({ r, criterio, elegida, llena, alternar }: { r: 
       <span className="puesto">{r.puesto}</span>
       <div className="quien">
         <h3 tabIndex={-1}>{titulo(r)}{subtitulo(r) ? <> <span>{subtitulo(r)}</span></> : null}</h3>
-        <p>{r.resumen}</p>
+        {r.tasa !== undefined ? <Tasas nombre={nombreTasa} ea={r.tasa} /> : null}
+        {r.entidad ? <p>{r.resumen}</p> : null}
       </div>
       <strong className="cifra">{criterio.formato(r.valor)}</strong>
       <label className="elegir">
@@ -38,9 +40,9 @@ const Fila = memo(function Fila({ r, criterio, elegida, llena, alternar }: { r: 
         <summary>Ver detalle<span className="oculto"> de {nombreCompleto(r)}</span></summary>
         {abierta ? (
           <>
-            <p>{r.motivo}</p>
+            {r.entidad ? <p>{r.motivo}</p> : null}
             <dl>
-              <div><dt>Entidad</dt><dd>{NOMBRE_TIPO[r.tipo]}, vigilada por la Superintendencia Financiera</dd></div>
+              <div><dt>Entidad</dt><dd>{NOMBRE_TIPO[r.tipo]}</dd></div>
               {r.detalles().map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
             </dl>
             <p className="salidas">{web ? <a href={web}>Ir a {titulo(r)}</a> : null}{r.fuente ? <a href={r.fuente}>Ver la tarifa oficial</a> : null}</p>
@@ -52,8 +54,8 @@ const Fila = memo(function Fila({ r, criterio, elegida, llena, alternar }: { r: 
   );
 });
 
-function Grupo({ nombre, lista, ...fila }: { nombre: string; lista: Puesto[] } & Omit<React.ComponentProps<typeof Fila>, "r" | "elegida"> & { elegidas: string[]; unidad: string }) {
-  const { elegidas, unidad, ...resto } = fila;
+function Grupo({ nombre, lista, ...fila }: { nombre: string; lista: Puesto[] } & Omit<React.ComponentProps<typeof Fila>, "r" | "elegida"> & { elegidas: string[] }) {
+  const { elegidas, ...resto } = fila;
   const [tandas, setTandas] = useState(1);
   const ol = useRef<HTMLOListElement>(null), enfocar = useRef<number | null>(null);
   // Tras "Ver más", el foco sigue en la primera fila nueva.
@@ -68,7 +70,7 @@ function Grupo({ nombre, lista, ...fila }: { nombre: string; lista: Puesto[] } &
     <section className="grupo">
       <h2>{nombre}</h2>
       <ol className="ranking" ref={ol}>{lista.slice(0, hasta).map((r) => <Fila key={r.id} r={r} elegida={elegidas.includes(r.id)} {...resto} />)}</ol>
-      {lista.length > hasta ? <button type="button" className="boton hueca mas" onClick={() => { enfocar.current = hasta; setTandas(tandas + 1); }}>Ver más ({lista.length - hasta} {unidad})</button> : null}
+      {lista.length > hasta ? <button type="button" className="boton hueca mas" onClick={() => { enfocar.current = hasta; setTandas(tandas + 1); }}>Ver más ({lista.length - hasta})</button> : null}
     </section>
   );
 }
@@ -79,38 +81,43 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
   const [filtros, setFiltros] = useState(false);
   const buscador = useRef<HTMLInputElement>(null), quitarTodas = useRef<HTMLButtonElement>(null);
   const consulta = useDeferredValue(vista.consulta), texto = useDeferredValue(vista.q.trim());
-  const { orden, tipo, entidad, comparar } = vista;
+  const { orden, tipo, comparar } = vista, { franquicia } = vista.consulta;
 
   const criterio = producto.criterios.find((c) => c.id === orden)!;
-  const { lista, aparte } = useMemo(() => clasificar(producto.calcular(datos, consulta), criterio), [producto, datos, consulta, criterio]);
+  const { lista, aparte } = useMemo(() => clasificar(consulta.monto ? producto.calcular(datos, consulta) : [], criterio), [producto, datos, consulta, criterio]);
   const emisores = useMemo(() => [...new Set((datos.catalogo ? datos.entidades : []).map((e) => e.nombre))].sort((a, b) => a.localeCompare(b, "es")), [datos]);
+  const entidad = emisores.includes(vista.entidad) ? vista.entidad : "todas";
   const { filas, visibles, aparteVisibles } = useMemo(() => {
     const pasa = (r: Resultado) =>
-      (tipo === "todos" || r.tipo === tipo) && (entidad === "todas" || (r.entidad ?? r.nombre) === entidad) && (!texto || coincide(`${r.nombre} ${r.entidad ?? ""}`, texto));
+      (tipo === "todos" || r.tipo === tipo) && (franquicia === "todas" || r.aparte || r.franquicia === franquicia) && (entidad === "todas" || (r.entidad ?? r.nombre) === entidad) && (!texto || coincide(`${r.nombre} ${r.entidad ?? ""}`, texto));
     const visibles = lista.filter(pasa);
     // Al buscar por nombre se conserva el puesto general; al filtrar, se numera lo que queda.
     return { visibles, aparteVisibles: aparte.filter(pasa), filas: texto ? visibles : numerar(visibles) };
-  }, [lista, aparte, tipo, entidad, texto]);
+  }, [lista, aparte, tipo, entidad, franquicia, texto]);
 
   const comparados = comparar.flatMap((e) => lista.find((r) => r.id === e) ?? []);
   // Estable para que las filas no se repinten al elegir otra.
-  const cambiarRef = useRef(cambiar);
-  useEffect(() => { cambiarRef.current = cambiar; });
-  const [alternar] = useState(() => (e: string) => cambiarRef.current((v) => ({
-    comparar: v.comparar.includes(e) ? v.comparar.filter((x) => x !== e) : v.comparar.length < MAX_COMPARAR ? [...v.comparar, e] : v.comparar,
-  })));
+  const cambiarRef = useRef(cambiar), listaRef = useRef(lista);
+  useEffect(() => { cambiarRef.current = cambiar; listaRef.current = lista; });
+  const [alternar] = useState(() => (e: string) => cambiarRef.current((v) => {
+    // Lo que ya no está en el ranking (un enlace viejo, un plazo sin datos) no debe ocupar un lugar.
+    const vigentes = v.comparar.filter((x) => listaRef.current.some((r) => r.id === x));
+    return { comparar: vigentes.includes(e) ? vigentes.filter((x) => x !== e) : vigentes.length < MAX_COMPARAR ? [...vigentes, e] : vigentes };
+  }));
   const quitar = (e: string) => {
     if (comparados.length <= 2) { cerrarFrente(); quitarTodas.current?.focus(); }
     alternar(e);
   };
 
-  const activos = [orden !== producto.criterios[0].id, tipo !== "todos", entidad !== "todas", vista.consulta.franquicia !== "todas"].filter(Boolean).length;
+  const activos = [orden !== producto.criterios[0].id, tipo !== "todos", entidad !== "todas", franquicia !== "todas"].filter(Boolean).length;
   const cuantas = (n: number) => `${n} ${n === 1 ? producto.singular : producto.unidad}`;
   const limpiar = () => {
     cambiar((v) => ({ q: "", orden: producto.criterios[0].id, tipo: "todos", entidad: "todas", consulta: { ...v.consulta, franquicia: "todas" } }));
     buscador.current?.focus();
   };
-  const fila = { criterio, elegidas: comparar, llena: comparar.length >= MAX_COMPARAR, alternar, unidad: producto.unidad };
+  const borrar = !vista.q.trim() ? "Quitar filtros" : activos ? "Borrar búsqueda y filtros" : "Borrar la búsqueda";
+  const eleccion = !comparados.length ? "" : comparados.length === 1 ? "Elige otra para comparar" : comparados.length === MAX_COMPARAR ? "Para cambiar una, quita otra" : "Ya puedes comparar";
+  const fila = { criterio, nombreTasa: producto.tasa, elegidas: comparar, llena: comparados.length >= MAX_COMPARAR, alternar };
 
   return (
     <>
@@ -120,6 +127,7 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
           <input ref={buscador} type="search" autoComplete="off" placeholder={id === "tarjetas" ? "Visa Oro Bancolombia" : "Bancolombia"} value={vista.q} onChange={(ev) => cambiar({ q: ev.target.value })} />
         </label>
         <button type="button" className="enlace alterna" aria-expanded={filtros} aria-controls="filtros" onClick={() => setFiltros(!filtros)}>{filtros ? "Ocultar filtros" : "Ordenar y filtrar"}{activos ? ` (${activos})` : ""}</button>
+        <Link className="al-mapa" href={`/${escribir(id, { ...vista, orden: producto.criterios[0].id, tipo: "todos", entidad: "todas", comparar: [], frente: false }, id === "tarjetas" ? {} : { producto: id })}`}>Ver en el mapa</Link>
         <div className="filtros" id="filtros" data-abierto={filtros || undefined}>
           {producto.criterios.length > 1 ? (
             <label>Ordenar por
@@ -136,8 +144,8 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
                   {emisores.map((n) => <option key={n}>{n}</option>)}
                 </select>
               </label>
-              <label>Franquicia
-                <select value={vista.consulta.franquicia} onChange={(ev) => { const franquicia = ev.target.value as Franquicia | "todas"; cambiar((v) => ({ consulta: { ...v.consulta, franquicia } })); }}>
+              <label>Marca
+                <select value={franquicia} onChange={(ev) => { const franquicia = ev.target.value as Franquicia | "todas"; cambiar((v) => ({ consulta: { ...v.consulta, franquicia } })); }}>
                   <option value="todas">Todas</option>
                   {Object.entries(FRANQUICIAS).map(([v, n]) => <option key={v} value={v}>{n}</option>)}
                 </select>
@@ -151,19 +159,19 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
             </label>
           )}
         </div>
-        {activos ? <button type="button" className="enlace limpiar" onClick={limpiar}>Quitar filtros</button> : null}
-        <Link className="al-mapa" href={`/${escribir(id, { ...vista, orden: producto.criterios[0].id, tipo: "todos", entidad: "todas", comparar: [], frente: false }, id === "tarjetas" ? {} : { producto: id })}`}>Ver en el mapa</Link>
+        {activos ? <button type="button" className="enlace limpiar" onClick={limpiar}>{borrar}</button> : null}
       </div>
 
       <div className="hoja" id="contenido" tabIndex={-1}>
-        <Aviso texto={`${cuantas(visibles.length)}.`} />
+        <Aviso texto={consulta.monto ? `${cuantas(visibles.length)}.` : "Escribe un monto para comparar."} />
+        <Aviso texto={eleccion ? `${comparados.length} de ${MAX_COMPARAR} elegidas. ${eleccion}.` : ""} />
 
         <Grupo {...fila} nombre={`${criterio.nombre} (${filas.length})`} lista={filas} />
 
-        {!filas.length ? (
+        {!consulta.monto ? <p className="vacio">Escribe un monto para comparar.</p> : !filas.length ? (
           <div className="vacio">
             <p>{texto ? `Nada en el ranking coincide con “${texto}”.` : "Nada en el ranking coincide con estos filtros."}</p>
-            <button type="button" className="boton hueca" onClick={limpiar}>Quitar filtros</button>
+            <button type="button" className="boton hueca" onClick={limpiar}>{borrar}</button>
           </div>
         ) : null}
 
@@ -180,8 +188,8 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
 
       {comparados.length ? (
         <div className="bandeja" role="region" aria-label="Opciones elegidas">
-          <p>{comparados.length} de {MAX_COMPARAR}<span>{comparados.length === 1 ? "Elige otra para comparar" : comparados.length === MAX_COMPARAR ? "Para cambiar una, quita otra" : comparados.map(titulo).join(" y ")}</span></p>
-          <button ref={quitarTodas} type="button" className="enlace" onClick={() => { cambiar({ comparar: [], frente: false }); buscador.current?.focus(); }}>Quitar</button>
+          <p>{comparados.length} de {MAX_COMPARAR}<span>{eleccion}</span></p>
+          <button ref={quitarTodas} type="button" className="enlace" onClick={() => { cambiar({ comparar: [], frente: false }); buscador.current?.focus(); }}>Quitar todas</button>
           <button type="button" className="boton" disabled={comparados.length < 2} onClick={() => cambiar({ frente: true })}>Comparar</button>
         </div>
       ) : null}
