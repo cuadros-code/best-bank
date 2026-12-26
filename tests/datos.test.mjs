@@ -9,6 +9,7 @@ import { minimo, reglaDe, reglasHuerfanas } from "../lib/requisitos.ts";
 import { anillos, redonda, trazar } from "../lib/mapa.ts";
 import { escribir, leer, productoDe, vistaInicial } from "../lib/enlace.ts";
 import { clasificar, mesesAntes, PRODUCTOS, unaPorEntidad } from "../lib/productos.ts";
+import { cambioMio, cifraMia, tasaAnual } from "../lib/ahorro.ts";
 import { cuotaFija, interesCompra, mensual, rendimientoCdt } from "../lib/finanzas.ts";
 
 const cdt = (o) => ({ tipoentidad: "1", codigoentidad: "7", nombreentidad: "Bancolombia", subcuenta: "110", fechacorte: "2026-12-18", descripcion: "A 180 DIAS", tasa: "10", monto: "100", ...o });
@@ -240,4 +241,20 @@ test("las primeras del inicio son de entidades distintas y conservan el orden", 
   const lista = [r("a", "Uno", 1), r("b", "Uno", 1), r("c", "Dos", 2), r("d", undefined, 3), r("e", "Tres", 4)];
   assert.deepEqual(unaPorEntidad(lista).map((x) => x.id), ["a", "c", "d"]);
   assert.deepEqual(unaPorEntidad(lista.slice(0, 2)).map((x) => x.id), ["a"]);
+});
+
+test("el ahorro usa las mismas fórmulas que el ranking y entiende la tasa como se escriba", () => {
+  const t = (tasa, periodo = "anio") => tasaAnual({ tasa, periodo, manejo: 0 });
+  assert.equal(t("26,5"), 26.5); assert.equal(t(" 26.5 % "), 26.5); assert.equal(t(""), null);
+  assert.ok(Math.abs(t("2", "mes") - 26.824179) < 1e-5);
+  for (const mala of ["0", "-3", "abc", "2,1,3", "150"]) assert.ok(Number.isNaN(t(mala)), mala);
+  const compra = { monto: 1e6, plazo: 12, franquicia: "todas" };
+  assert.equal(cifraMia("tarjetas", compra, 28, 20000), interesCompra(1e6, 28, 12) + 240000);
+  assert.equal(cifraMia("libre-inversion", compra, 20), cuotaFija(1e6, 20, 12));
+  assert.equal(cifraMia("cdt", compra, 10), rendimientoCdt(1e6, 10, 12));
+  assert.deepEqual(cambioMio("tarjetas", 300000, 100000, 12), { mejora: true, texto: "Ahorrarías $200.000" });
+  assert.deepEqual(cambioMio("tarjetas", 100000, 300000, 12), { mejora: false, texto: "Pagarías $200.000 más" });
+  assert.deepEqual(cambioMio("cdt", 100000, 120000, 180), { mejora: true, texto: "Ganarías $20.000 más" });
+  assert.equal(cambioMio("libre-inversion", 50000, 40000, 12).texto, "Ahorrarías $10.000 al mes, $120.000 en total");
+  assert.equal(cambioMio("cdt", 5, 5.4, 180).mejora, false);
 });

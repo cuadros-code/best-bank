@@ -102,6 +102,16 @@ option { font: 400 1rem system-ui; color: #000; background: #fff; }
 .ficha .trio .tasas b { font-size: inherit; letter-spacing: 0; }
 .volver { display: block; min-height: 2.75rem; }
 .vigencia { font-size: var(--t1); }
+.ahorro { margin-top: 0.3rem; }
+.ahorro .enlace { text-align: left; }
+.ahorro > div { padding-bottom: 0.6rem; }
+.mando .ahorro .frase { font-size: var(--t3); line-height: 1.9; }
+.ahorro .hueco input { min-width: 1.6rem; }
+.ahorro .hueco input[inputmode="decimal"] { text-align: right; }
+.ahorro .ayuda { max-width: 34rem; }
+.ahorro-mia { margin-top: 0.5rem; }
+.cambio { font-size: var(--t2); font-weight: 650; }
+.cambio[data-mejora] { width: fit-content; margin: 0.35rem 0; padding: 0.2rem 0.8rem; border-radius: 1rem; background: var(--acento); color: var(--luz); font-weight: 750; }
 .pasos { display: flex; flex-wrap: wrap; gap: 0 1.4rem; margin-top: 0.5rem; }
 .pasos button { min-height: 2.75rem; padding: 0; border: 0; background: none; font-weight: 600; }
 .pasos button:hover:not([aria-disabled="true"]) { text-decoration: underline; }

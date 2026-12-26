@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { cambioMio, cifraMia, MIO_VACIO, tasaAnual, type Mio } from "@/lib/ahorro";
 import { escribir } from "@/lib/enlace";
 import { coincide, pesos } from "@/lib/formato";
 import { anillos, trazar } from "@/lib/mapa";
 import { clasificar, nombreCompleto, ORDEN, PRODUCTOS, subtitulo, titulo, unaPorEntidad, vigencia, type Puesto } from "@/lib/productos";
 import type { Datos, ProductoId } from "@/lib/tipos";
+import Ahorro from "./Ahorro";
 import Aviso from "./Aviso";
 import Contador from "./Contador";
 import Escena, { type Pieza } from "./Escena";
@@ -21,6 +23,8 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
   const { id, elegir, vista, cambiar } = useVista();
   const [senalado, setSenalado] = useState<{ id: string; x: number; y: number } | null>(null);
   const [abierta, setAbierta] = useState(false); // la lista de la búsqueda
+  const [mios, setMios] = useState<Partial<Record<ProductoId, Mio>>>({}); // lo que ya paga, por producto
+  const [conMio, setConMio] = useState(false);
   const ficha = useRef<HTMLElement>(null), buscador = useRef<HTMLInputElement>(null);
   const consulta = useDeferredValue(vista.consulta), texto = useDeferredValue(vista.q.trim());
 
@@ -59,6 +63,14 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
     return () => removeEventListener("keydown", cerrar);
   }, [senalado]);
 
+  const mio = mios[id] ?? MIO_VACIO, ea = tasaAnual(mio);
+  const mia = conMio && consulta.monto && ea ? cifraMia(id, consulta, ea, mio.manejo) : null;
+  const cambio = (r: Puesto) => {
+    if (mia === null) return null;
+    const { mejora, texto } = cambioMio(id, mia, r.valor, consulta.plazo);
+    return <p className="cambio" data-mejora={mejora || undefined}>{texto}</p>;
+  };
+
   const veredicto = (r: Puesto) => {
     if (!mejor || r === mejor) {
       if (!cerca) return null;
@@ -93,6 +105,7 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
               <h2>{titulo(elegida)}{subtitulo(elegida) ? <> <span>{subtitulo(elegida)}</span></> : null}</h2>
               <p className="monto"><span>{producto.cifra}</span><b><Contador valor={elegida.valor} formato={criterio.formato} /></b></p>
               <p className="vigencia">{vigencia(datos[id])}</p>
+              {cambio(elegida)}
               {elegida.tasa !== undefined ? <Tasas nombre={producto.tasa} ea={elegida.tasa} /> : null}
               <p className="motivo">{elegida.motivo}</p>
               {veredicto(elegida) ? <p className="motivo">{veredicto(elegida)}</p> : null}
@@ -113,12 +126,14 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
               <h2 className="lugar">{producto.primeras}</h2>
               <p>{producto.cifra}</p>
               <p className="vigencia">{vigencia(datos[id])}</p>
+              <Ahorro id={id} consulta={consulta} mio={mio} cambiar={(m) => setMios({ ...mios, [id]: m })} mia={mia} abierto={conMio} abrir={setConMio} />
               <ol className="trio">
                 {trio.map((r) => (
                   <li key={r.id}>
                     <h3><button type="button" onClick={() => llevar(r.id)}>{titulo(r)}{subtitulo(r) ? <> <span>{subtitulo(r)}</span></> : null}</button></h3>
                     <strong><Contador valor={r.valor} formato={criterio.formato} /></strong>
                     <div>
+                      {cambio(r)}
                       {r.tasa !== undefined ? <Tasas nombre={producto.tasa} ea={r.tasa} /> : null}
                       <p>{r.breve ?? r.resumen}</p>
                       {r.nota ? <p>{r.nota}</p> : null}
@@ -135,7 +150,7 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
             </>
           ) : <p className="lugar">Escribe un monto para ver el resultado.</p>}
         </section>
-        <Aviso texto={(elegida ? [elegida] : trio).map((r) => `${nombreCompleto(r)}: ${criterio.formato(r.valor)}.`).join(" ")} />
+        <Aviso texto={(elegida ? [elegida] : trio).map((r) => `${nombreCompleto(r)}: ${criterio.formato(r.valor)}.${mia === null ? "" : ` ${cambioMio(id, mia, r.valor, consulta.plazo).texto}.`}`).join(" ")} />
       </div>
 
       <div className="cielo">

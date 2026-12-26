@@ -34,6 +34,8 @@ export default function Metodologia() {
       <p>En el detalle de cada tarjeta mostramos el ingreso mínimo que el banco publica en su página. Menos de la mitad de las tarjetas lo tiene. Bancolombia y Tuya publican un mínimo general, así que sus tarjetas de gama alta pueden exigir más. Cumplir el ingreso no asegura la aprobación.</p>
       <h2>Libre inversión</h2>
       <p>Promediamos las tasas de los créditos entregados a personas durante cuatro semanas; los de mayor monto pesan más. La cuota es fija y no incluye seguros ni comisiones. Si una entidad entregó menos de 30 créditos a ese plazo, la mostramos fuera del ranking; entre 30 y 99, avisamos que hay pocos datos.</p>
+      <h2>Tu ahorro</h2>
+      <p>Si escribes la tasa que ya tienes, la calculamos con las mismas fórmulas, el mismo monto y el mismo plazo que las demás opciones. En tarjetas te comparamos con la tasa máxima que reporta cada entidad. Lo que escribes se queda en tu navegador y se borra al cerrar o recargar la página.</p>
       <h2>El mapa</h2>
       <p>Cada punto es una opción, de la mejor en el centro a la peor en el borde. Los anillos marcan cuánto se alejan de la primera. Decimos que dos opciones casi empatan cuando las separa menos de lo que cambiaría la cifra con un punto de tasa: es un criterio nuestro, porque la tasa que te ofrezcan puede variar.</p>
       <h2>Qué no cubrimos</h2>
