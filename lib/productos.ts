@@ -22,6 +22,8 @@ export type Producto = {
   corto: string;
   /** Qué es la cifra principal. */
   cifra: string;
+  /** Lo que dice la tarjeta, moneda o billete del inicio antes de elegir. */
+  objeto: string;
   /** Qué tasa mostramos: el promedio o la máxima que reporta la entidad. */
   tasa: string;
   /** Con qué se presenta la primera del ranking. */
@@ -189,6 +191,7 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     nombre: "CDT",
     corto: "CDT",
     cifra: "Ganarías, antes de impuestos",
+    objeto: "Tu CDT",
     tasa: "Tasa promedio",
     mejor: "La ganancia estimada más alta",
     signo: "−",
@@ -212,6 +215,7 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     nombre: "Tarjetas de crédito",
     corto: "Tarjetas",
     cifra: "Costo aproximado, además de la compra",
+    objeto: "Tu tarjeta de crédito",
     tasa: "Tasa máxima",
     mejor: "El costo estimado más bajo",
     signo: "+",
@@ -236,6 +240,7 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     nombre: "Libre inversión",
     corto: "Préstamos",
     cifra: "Cuota mensual aproximada, sin seguros",
+    objeto: "Tu préstamo",
     tasa: "Tasa promedio",
     mejor: "La cuota promedio más baja",
     signo: "+",

@@ -139,11 +139,19 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
           <Escena id={id} piezas={piezas} cortes={cortes} radios={radios} signo={producto.signo} elegida={otra ? elegida.id : undefined} senalar={setSenalado} elegir={ver} />
           {actual ? (
             <div className="objeto" data-forma={id} aria-hidden="true">
-              <div key={actual.id} className="cara">
-                <span>N.º {actual.puesto}</span>
-                <b>{titulo(actual)}</b>
-                {subtitulo(actual) ? <span>{subtitulo(actual)}</span> : null}
-              </div>
+              {/* Neutral mientras nadie elija: el objeto más vistoso no debe empujar hacia un banco. */}
+              {otra ? (
+                <div key={actual.id} className="cara">
+                  <span>N.º {actual.puesto}</span>
+                  <b>{titulo(actual)}</b>
+                  {subtitulo(actual) ? <span>{subtitulo(actual)}</span> : null}
+                </div>
+              ) : (
+                <div key={id} className="cara">
+                  <b>{producto.objeto}</b>
+                  <span>{lista.length} opciones para comparar</span>
+                </div>
+              )}
             </div>
           ) : null}
           {foco ? (
