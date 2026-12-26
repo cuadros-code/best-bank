@@ -5,7 +5,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { escribir } from "@/lib/enlace";
 import { coincide, pesos } from "@/lib/formato";
 import { anillos, trazar } from "@/lib/mapa";
-import { clasificar, nombreCompleto, ORDEN, PRODUCTOS, subtitulo, titulo, type Puesto } from "@/lib/productos";
+import { clasificar, nombreCompleto, ORDEN, PRODUCTOS, subtitulo, titulo, unaPorEntidad, vigencia, type Puesto } from "@/lib/productos";
 import type { Datos, ProductoId } from "@/lib/tipos";
 import Aviso from "./Aviso";
 import Contador from "./Contador";
@@ -31,21 +31,25 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
     return { cortes, radios: t.radios, puntos: lista.map((r, i) => ({ r, ...t.puntos[i] })) };
   }, [lista]);
 
+  const trio = useMemo(() => unaPorEntidad(lista), [lista]);
   const hallados = useMemo(() => (texto ? lista.filter((r) => coincide(`${r.nombre} ${r.entidad ?? ""}`, texto)) : []), [lista, texto]);
   const piezas = useMemo(() => {
-    const vivos = new Set(hallados.map((r) => r.id));
-    return puntos.map(({ r, ...p }, i): Pieza => ({ id: r.id, ...p, brillo: texto ? (vivos.has(r.id) ? 2 : 0) : i < 3 ? 2 : 1 }));
-  }, [puntos, hallados, texto]);
+    const vivos = new Set((texto ? hallados : trio).map((r) => r.id));
+    return puntos.map(({ r, ...p }): Pieza => ({ id: r.id, ...p, brillo: vivos.has(r.id) ? 2 : texto ? 0 : 1 }));
+  }, [puntos, hallados, trio, texto]);
   const mejor = lista[0];
   const elegida = lista.find((r) => r.id === vista.ver);
-  const actual = elegida ?? mejor;
   const foco = senalado && lista.find((r) => r.id === senalado.id);
   const margen = mejor?.margen ?? 0;
   const vecinas = mejor ? lista.filter((r) => r !== mejor && Math.abs(r.valor - mejor.valor) <= margen) : [];
   const cerca = vecinas.length, lejos = cerca ? Math.abs(vecinas[cerca - 1].valor - mejor.valor) : 0;
-  const lugar = actual ? lista.indexOf(actual) : -1;
+  const lugar = elegida ? lista.indexOf(elegida) : -1;
+  const brecha = trio.length > 1 ? Math.abs(trio[trio.length - 1].valor - trio[0].valor) : 0;
 
-  const ver = (r: string) => { cambiar({ ver: r === mejor?.id ? "" : r }); setSenalado(null); setAbierta(false); };
+  const iguales = lista.filter((r) => r.valor === mejor.valor).length - trio.length;
+
+  /** Sin id, vuelve a las primeras. */
+  const ver = (r: string) => { cambiar({ ver: r }); setSenalado(null); setAbierta(false); };
   const llevar = (r: string) => { ver(r); ficha.current?.focus({ preventScroll: true }); ficha.current?.scrollIntoView({ block: "nearest" }); };
 
   useEffect(() => {
@@ -68,6 +72,7 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
 
   const otra = elegida && mejor && elegida !== mejor;
   const destino = `/${id}/${escribir(id, { ...vista, ver: "", q: texto })}`;
+  const todas = `/${id}/${escribir(id, { ...vista, ver: "", q: "" })}`;
   const duelo = otra ? `/${id}/${escribir(id, { ...vista, ver: "", q: "", comparar: [mejor.id, elegida.id], frente: true })}` : "";
 
   return (
@@ -81,35 +86,56 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
         <Frase producto={producto} consulta={vista.consulta} cambiar={(c) => cambiar({ consulta: c })} palanca />
 
         <section className="ficha" ref={ficha} tabIndex={-1} aria-label="Resultado">
-          {actual ? (
+          {elegida ? (
             <>
-              <p className="lugar">{elegida && elegida !== mejor ? `Puesto ${elegida.puesto} de ${lista.length}` : producto.mejor}</p>
-              <h2>{titulo(actual)}{subtitulo(actual) ? <> <span>{subtitulo(actual)}</span></> : null}</h2>
-              <p className="monto"><span>{producto.cifra}</span><b><Contador valor={actual.valor} formato={criterio.formato} /></b></p>
-              {actual.tasa !== undefined ? <Tasas nombre={producto.tasa} ea={actual.tasa} /> : null}
-              <p className="motivo">{actual.motivo}</p>
-              {veredicto(actual) ? <p className="motivo">{veredicto(actual)}</p> : null}
-              {actual.solo ? <p className="motivo"><b>Solo para {actual.solo}.</b></p> : null}
-              {actual.nota ? <p className="motivo">{actual.nota}</p> : null}
+              <button type="button" className="enlace volver" onClick={() => llevar("")}>Volver a las primeras</button>
+              <p className="lugar">{otra ? `Puesto ${elegida.puesto} de ${lista.length}` : producto.mejor}</p>
+              <h2>{titulo(elegida)}{subtitulo(elegida) ? <> <span>{subtitulo(elegida)}</span></> : null}</h2>
+              <p className="monto"><span>{producto.cifra}</span><b><Contador valor={elegida.valor} formato={criterio.formato} /></b></p>
+              <p className="vigencia">{vigencia(datos[id])}</p>
+              {elegida.tasa !== undefined ? <Tasas nombre={producto.tasa} ea={elegida.tasa} /> : null}
+              <p className="motivo">{elegida.motivo}</p>
+              {veredicto(elegida) ? <p className="motivo">{veredicto(elegida)}</p> : null}
+              {elegida.solo ? <p className="motivo"><b>Solo para {elegida.solo}.</b></p> : null}
+              {elegida.nota ? <p className="motivo">{elegida.nota}</p> : null}
               <div className="acciones">
-                <Link href={duelo || `/${id}/${escribir(id, { ...vista, ver: "", q: "" })}`} className="boton">{duelo ? "Comparar con la primera" : `Comparar ${producto.unidad}`}</Link>
-                {actual.fuenteRequisitos ?? actual.sitio ? <a className="boton hueca" href={actual.fuenteRequisitos ?? actual.sitio}>Ir a {titulo(actual)}</a> : null}
+                <Link href={duelo || todas} className="boton">{duelo ? "Comparar con la primera" : `Comparar ${producto.unidad}`}</Link>
+                {elegida.fuenteRequisitos ?? elegida.sitio ? <a className="boton hueca" href={elegida.fuenteRequisitos ?? elegida.sitio}>Ir a {titulo(elegida)}</a> : null}
               </div>
               <p className="ayuda">{producto.aviso(consulta)}</p>
-              {actual === mejor && lista.length > 1 ? (
-                <ol className="siguientes" aria-label="Las siguientes">
-                  {lista.slice(1, 4).map((r) => <li key={r.id}><button type="button" onClick={() => llevar(r.id)}><span>{nombreCompleto(r)}</span><b>{criterio.formato(r.valor)}</b></button></li>)}
-                </ol>
-              ) : null}
               <div className="pasos">
                 <button type="button" aria-disabled={lugar <= 0} onClick={() => { if (lugar > 0) ver(lista[lugar - 1].id); }}>Anterior</button>
                 <button type="button" aria-disabled={lugar + 1 >= lista.length} onClick={() => { if (lugar + 1 < lista.length) ver(lista[lugar + 1].id); }}>Siguiente</button>
-                {otra ? <button type="button" onClick={() => llevar(mejor.id)}>Volver a la primera</button> : null}
               </div>
+            </>
+          ) : mejor ? (
+            <>
+              <h2 className="lugar">{producto.primeras}</h2>
+              <p>{producto.cifra}</p>
+              <p className="vigencia">{vigencia(datos[id])}</p>
+              <ol className="trio">
+                {trio.map((r) => (
+                  <li key={r.id}>
+                    <h3><button type="button" onClick={() => llevar(r.id)}>{titulo(r)}{subtitulo(r) ? <> <span>{subtitulo(r)}</span></> : null}</button></h3>
+                    <strong><Contador valor={r.valor} formato={criterio.formato} /></strong>
+                    <div>
+                      {r.tasa !== undefined ? <Tasas nombre={producto.tasa} ea={r.tasa} /> : null}
+                      <p>{r.breve ?? r.resumen}</p>
+                      {r.nota ? <p>{r.nota}</p> : null}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              {trio.length > 1 ? <p className="motivo">{brecha < 1 ? `Estas opciones empatan${iguales ? ` con ${iguales === 1 ? "otra" : `otras ${iguales}`}; aquí van en orden alfabético` : ""}.` : `Entre estas opciones hay ${pesos(brecha)} de diferencia${brecha <= margen ? ": casi empatan" : ""}.`} {id === "cdt" ? "Revisa el monto mínimo y el seguro de depósitos." : "Decide también por requisitos y beneficios."}</p> : null}
+              <div className="acciones">
+                {trio.length > 1 ? <Link href={`/${id}/${escribir(id, { ...vista, ver: "", q: "", comparar: trio.map((r) => r.id), frente: true })}`} className="boton">Comparar estas {trio.length}</Link> : null}
+                <Link href={todas} className="boton hueca">Ver las {lista.length}</Link>
+              </div>
+              <p className="ayuda">{producto.aviso(consulta)}</p>
             </>
           ) : <p className="lugar">Escribe un monto para ver el resultado.</p>}
         </section>
-        <Aviso texto={actual ? `${nombreCompleto(actual)}: ${producto.cifra.toLowerCase()}, ${criterio.formato(actual.valor)}.` : ""} />
+        <Aviso texto={(elegida ? [elegida] : trio).map((r) => `${nombreCompleto(r)}: ${criterio.formato(r.valor)}.`).join(" ")} />
       </div>
 
       <div className="cielo">
@@ -124,7 +150,7 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
             hallados.length ? (
               <ul className="hallados">
                 {hallados.slice(0, HALLADOS).map((r) => (
-                  <li key={r.id}><button type="button" aria-pressed={r === actual} onClick={() => llevar(r.id)}><span>{nombreCompleto(r)}</span><b>{criterio.formato(r.valor)}</b></button></li>
+                  <li key={r.id}><button type="button" aria-pressed={r === elegida} onClick={() => llevar(r.id)}><span>{nombreCompleto(r)}</span><b>{criterio.formato(r.valor)}</b></button></li>
                 ))}
                 {hallados.length > HALLADOS ? <li><Link href={destino}>Ver las {hallados.length}</Link></li> : null}
               </ul>
@@ -137,14 +163,14 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
 
         <div className="escenario">
           <Escena id={id} piezas={piezas} cortes={cortes} radios={radios} signo={producto.signo} elegida={otra ? elegida.id : undefined} senalar={setSenalado} elegir={ver} />
-          {actual ? (
+          {mejor ? (
             <div className="objeto" data-forma={id} aria-hidden="true">
               {/* Neutral mientras nadie elija: el objeto más vistoso no debe empujar hacia un banco. */}
-              {otra ? (
-                <div key={actual.id} className="cara">
-                  <span>N.º {actual.puesto}</span>
-                  <b>{titulo(actual)}</b>
-                  {subtitulo(actual) ? <span>{subtitulo(actual)}</span> : null}
+              {elegida ? (
+                <div key={elegida.id} className="cara">
+                  <span>N.º {elegida.puesto}</span>
+                  <b>{titulo(elegida)}</b>
+                  {subtitulo(elegida) ? <span>{subtitulo(elegida)}</span> : null}
                 </div>
               ) : (
                 <div key={id} className="cara">
@@ -162,7 +188,7 @@ export default function Galaxia({ datos }: { datos: Record<ProductoId, Datos> })
           ) : null}
           <p className="leyenda">{producto.mapa}</p>
         </div>
-        <p className="oculto" id="mapa-texto">{lista.length} opciones ordenadas de mejor a peor. {cortes.map((c) => `${c.dentro} están a menos de ${pesos(c.tope)} de la primera.`).join(" ")} Usa Anterior y Siguiente para recorrerlas, o abre la lista completa.</p>
+        <p className="oculto" id="mapa-texto">{lista.length} opciones ordenadas de mejor a peor. {cortes.map((c) => `${c.dentro} están a menos de ${pesos(c.tope)} de la primera.`).join(" ")} Elige una para ver su detalle, o abre la lista completa.</p>
       </div>
     </main>
   );

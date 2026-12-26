@@ -26,6 +26,8 @@ export type Producto = {
   objeto: string;
   /** Qué tasa mostramos: el promedio o la máxima que reporta la entidad. */
   tasa: string;
+  /** Con qué se presentan las primeras, todas con el mismo peso. */
+  primeras: string;
   /** Con qué se presenta la primera del ranking. */
   mejor: string;
   /** Cómo se lee la distancia al primero en el mapa: "+$10.000" o "−$10.000". */
@@ -76,6 +78,7 @@ function calcularCdt(datos: Datos, { monto, plazo }: Consulta): Resultado[] {
       ...base(e, datos),
       valores: { ganancia }, tasa,
       resumen: anualYMensual(tasa),
+      breve: `${pesos(ganancia * (1 - RETENCION_CDT))} tras la retención de impuestos del 4 %`,
       motivo: `La tasa es el promedio que pagó la última semana. Con la retención de impuestos habitual, que es el 4 % de la ganancia, ganarías ${pesos(ganancia * (1 - RETENCION_CDT))}.`,
       margen: rendimientoCdt(monto, tasa + 1, plazo) - ganancia,
       aparte: e.dias[plazo] < MIN_DIAS_CDT,
@@ -108,6 +111,7 @@ function calcularLibre(datos: Datos, { monto, plazo }: Consulta): Resultado[] {
       ...base(e, datos),
       valores: { cuota, intereses, creditos: p.creditos }, tasa: p.tasa,
       resumen: anualYMensual(p.tasa),
+      breve: `${pesos(intereses)} de intereses en total`,
       motivo: `En ${plazo} meses pagarías ${pesos(intereses)} de intereses.`,
       margen: cuotaFija(monto, p.tasa + 1, plazo) - cuota,
       nota: p.creditos < POCOS_CREDITOS ? `Pocos datos: el promedio sale de solo ${numero(p.creditos)} créditos.` : undefined,
@@ -193,6 +197,7 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     cifra: "Ganarías, antes de impuestos",
     objeto: "Tu CDT",
     tasa: "Tasa promedio",
+    primeras: "Los CDT que más pagan",
     mejor: "La ganancia estimada más alta",
     signo: "−",
     mapa: "Cada anillo hacia afuera paga menos",
@@ -217,6 +222,7 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     cifra: "Costo aproximado, además de la compra",
     objeto: "Tu tarjeta de crédito",
     tasa: "Tasa máxima",
+    primeras: "Las tarjetas de menor costo, una por entidad",
     mejor: "El costo estimado más bajo",
     signo: "+",
     mapa: "Cada anillo hacia afuera cuesta más",
@@ -242,6 +248,7 @@ export const PRODUCTOS: Record<ProductoId, Producto> = {
     cifra: "Cuota mensual aproximada, sin seguros",
     objeto: "Tu préstamo",
     tasa: "Tasa promedio",
+    primeras: "Los préstamos con la cuota más baja",
     mejor: "La cuota promedio más baja",
     signo: "+",
     mapa: "Cada anillo hacia afuera cobra una cuota más alta",
@@ -292,3 +299,13 @@ export function clasificar(resultados: Resultado[], criterio: Criterio) {
 export const titulo = (r: Resultado) => r.entidad ?? r.nombre;
 export const subtitulo = (r: Resultado) => (r.entidad && r.entidad !== r.nombre ? r.nombre : undefined);
 export const nombreCompleto = (r: Resultado) => (r.entidad && !r.nombre.includes(r.entidad) ? `${r.nombre} de ${r.entidad}` : r.nombre);
+
+/** Las primeras de la lista, una por entidad: así un banco no ocupa todos los lugares. */
+export function unaPorEntidad(lista: Puesto[], cuantas = 3): Puesto[] {
+  const vistas = new Set<string>();
+  return lista.filter((r) => vistas.size < cuantas && !vistas.has(titulo(r)) && vistas.add(titulo(r)));
+}
+
+/** De cuándo son los datos, para mostrarlo junto a las cifras. */
+export const vigencia = (datos: Datos) =>
+  datos.catalogo ? `Tasas al ${fecha(datos.corte)}. Cuotas de manejo revisadas el ${fecha(datos.catalogo.revisado)}.` : `Datos al ${fecha(datos.corte)}.`;

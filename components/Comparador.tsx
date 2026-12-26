@@ -4,7 +4,7 @@ import Link from "next/link";
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { escribir, MAX_COMPARAR } from "@/lib/enlace";
 import { coincide } from "@/lib/formato";
-import { clasificar, FRANQUICIAS, nombreCompleto, numerar, PRODUCTOS, subtitulo, titulo, type Criterio, type Puesto } from "@/lib/productos";
+import { clasificar, FRANQUICIAS, nombreCompleto, numerar, PRODUCTOS, subtitulo, titulo, vigencia, type Criterio, type Puesto } from "@/lib/productos";
 import type { Datos, Franquicia, ProductoId, Resultado, TipoEntidad } from "@/lib/tipos";
 import Aviso from "./Aviso";
 import Frase from "./Frase";
@@ -166,6 +166,7 @@ export default function Comparador({ id, datos }: { id: ProductoId; datos: Datos
         <Aviso texto={consulta.monto ? `${cuantas(visibles.length)}.` : "Escribe un monto para comparar."} />
         <Aviso texto={eleccion ? `${comparados.length} de ${MAX_COMPARAR} elegidas. ${eleccion}.` : ""} />
 
+        <p className="vigencia">{vigencia(datos)}</p>
         <Grupo {...fila} nombre={`${criterio.nombre} (${filas.length})`} lista={filas} />
 
         {!consulta.monto ? <p className="vacio">Escribe un monto para comparar.</p> : !filas.length ? (

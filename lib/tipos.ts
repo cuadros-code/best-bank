@@ -73,6 +73,8 @@ export type Resultado = Base & {
   resumen: string;
   /** Cuánto cambia la cifra principal con un punto de tasa: por debajo de eso, dos opciones casi empatan. */
   margen?: number;
+  /** Lo que más ayuda a distinguirla, en pocas palabras. */
+  breve?: string;
   /** Una frase que explica la cifra. */
   motivo: string;
   /** Función, para no armar cientos de detalles que nadie ha abierto. */

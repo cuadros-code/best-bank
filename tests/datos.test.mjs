@@ -8,7 +8,7 @@ import { clave, coincide } from "../lib/formato.ts";
 import { minimo, reglaDe, reglasHuerfanas } from "../lib/requisitos.ts";
 import { anillos, redonda, trazar } from "../lib/mapa.ts";
 import { escribir, leer, productoDe, vistaInicial } from "../lib/enlace.ts";
-import { clasificar, mesesAntes, PRODUCTOS } from "../lib/productos.ts";
+import { clasificar, mesesAntes, PRODUCTOS, unaPorEntidad } from "../lib/productos.ts";
 import { cuotaFija, interesCompra, mensual, rendimientoCdt } from "../lib/finanzas.ts";
 
 const cdt = (o) => ({ tipoentidad: "1", codigoentidad: "7", nombreentidad: "Bancolombia", subcuenta: "110", fechacorte: "2026-12-18", descripcion: "A 180 DIAS", tasa: "10", monto: "100", ...o });
@@ -233,4 +233,11 @@ test("Toda tarjeta dice cuánto cobra de manejo, también las gratis por un tiem
 
 test("la tasa al mes, acumulada doce veces, da la tasa al año", () => {
   for (const ea of [9.5, 12.83, 26.52]) assert.ok(Math.abs(((1 + mensual(ea)) ** 12 - 1) * 100 - ea) < 1e-9);
+});
+
+test("las primeras del inicio son de entidades distintas y conservan el orden", () => {
+  const r = (id, entidad, valor) => ({ id, nombre: id, entidad, valor });
+  const lista = [r("a", "Uno", 1), r("b", "Uno", 1), r("c", "Dos", 2), r("d", undefined, 3), r("e", "Tres", 4)];
+  assert.deepEqual(unaPorEntidad(lista).map((x) => x.id), ["a", "c", "d"]);
+  assert.deepEqual(unaPorEntidad(lista.slice(0, 2)).map((x) => x.id), ["a"]);
 });
